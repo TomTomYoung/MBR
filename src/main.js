@@ -4,13 +4,16 @@ import '@fontsource/noto-sans-jp/400.css';
 import './style.css';
 import { EditionStorage, investigationFromSave } from './edition-storage.js';
 import { DEFAULT_EDITION, editions } from './data/editions.js';
-import { ArchiveScene } from './scene.js';
+import { icon } from './icons.js';
+import { mapControls, showHistory, showText } from './field.js';
+import { ArchiveScene, sceneImage } from './scene.js';
 import { ArchiveAudio } from './audio.js';
 import { audioAssets } from './audio-assets.js';
 import { replaySounds, outdoorNodes } from './data/media.js';
 import { nodes, people, causes, markers } from './data/game.js';
 
 const $ = (id) => document.getElementById(id);
+for (const b of document.querySelectorAll('[data-icon]')) b.prepend(icon(b.dataset.icon));
 const editionStorage = new EditionStorage({
   getItem: (key) => localStorage.getItem(key),
   setItem: (key, value) => localStorage.setItem(key, value),
@@ -39,7 +42,9 @@ function button(text, handler, className = '') {
   return b;
 }
 function save() {
-  if (editionStorage.save()) {
+  const saved = editionStorage.save();
+  $('save-status').classList.toggle('warning', !saved);
+  if (saved) {
     $('save-status').textContent = '調査を保存しました';
   } else {
     $('save-status').textContent = editionStorage.warning;
@@ -84,43 +89,34 @@ function unlockedMessage(ids) {
     ? '\n輪郭が現れた場所：' + ids.map((id) => engine.nodes.get(id).name).join('、')
     : '';
 }
-function render(message) {
+const map = mapControls(drawMap);
+function render(message, title = '調査記録') {
   const s = engine.state,
     n = engine.nodes.get(s.node);
+  const mapping = mode === 'map';
+  $('app').classList.toggle('mode-map', mapping);
   $('edition-label').textContent = editionStorage.edition.label;
   $('confirmed-count').textContent = String(s.confirmed.length).padStart(2, '0');
-  $('progress-fill').style.width = `${(s.confirmed.length / 40) * 100}%`;
-  $('record-count').textContent = s.records.length;
-  $('area-label').textContent = mode === 'map' ? 'MAP / 白鐘学園' : n.area;
-  $('location-name').textContent = mode === 'map' ? '学園の地図' : n.name;
-  $('location-meta').textContent = `${s.unlocked.length} 地点を解放 ／ ${s.found.length} 件を発見`;
-  $('scene-label').textContent =
-    mode === 'map'
-      ? 'MAP / CONNECTIONS'
-      : `SCENE / ${String(nodes.findIndex((node) => node.id === n.id) + 1).padStart(2, '0')}`;
-  $('scene-hint').textContent =
-    mode === 'map'
-      ? '解放済みの地点へは、未訪問でも移動できる。'
-      : '白い人型を調べ、発見の瞬間を再現する。';
+  $('record-count').textContent = String(s.records.length).padStart(2, '0');
+  $('area-label').textContent = mapping ? '現在地　／　' + n.area : n.area;
+  $('location-name').textContent = n.name;
+  $('location-meta').textContent =
+    '解放 ' + s.unlocked.length + ' 地点　発見 ' + s.found.length + ' 件';
+  $('scene-label').textContent = String(nodes.findIndex((p) => p.id === n.id) + 1).padStart(2, '0');
   $('stage').setAttribute(
     'aria-label',
-    mode === 'map'
-      ? '白黒の学園地図。移動は右の地点一覧からも行えます。'
-      : `${n.name}の白黒の情景。${n.description}`,
+    mapping ? '学園の地図。地点一覧からも選択できる。' : n.name + 'の情景。' + n.description,
   );
-  $('message').textContent =
-    message ||
-    (mode === 'map'
-      ? '輪郭のある場所を選ぶ。まだ訪れていない場所にも、直接移動できる。'
-      : n.description);
-  $('app').classList.toggle('mode-map', mode === 'map');
-  for (const id of ['explore', 'map']) {
-    const selected = mode === id;
-    $(`${id}-tab`).classList.toggle('selected', selected);
-    $(`${id}-tab`).setAttribute('aria-pressed', selected);
+  $('explore-tab').setAttribute('aria-pressed', String(!mapping));
+  $('map-tab').setAttribute('aria-pressed', String(mapping));
+  if (mapping) {
+    map.reset(knownPlaces());
+    drawMap();
+  } else {
+    showText(s, n.name, message ? title : '現場の様子', message || n.description);
+    scene?.show(s);
+    renderCommands(n);
   }
-  scene?.show(s, mode);
-  renderCommands();
   syncAudio();
 }
 function travel(id, jump = false) {
@@ -130,6 +126,7 @@ function travel(id, jump = false) {
     sound('footsteps');
     save();
     render();
+    window.scrollTo(0, 0);
   });
 }
 function markerAction(id) {
@@ -143,94 +140,160 @@ function markerAction(id) {
       return;
     }
     render(
-      `白い人型を確かめた。${c.label}。\nこの場所に焼き付いた、事件が知られた瞬間を再現できる。`,
+      '白い人型を確かめた。' +
+        c.label +
+        '。\nこの場所に焼き付いた、事件が知られた瞬間を再現できる。',
     );
     sound();
   });
 }
-function renderCommands() {
+function group(text) {
+  $('commands').append(el('h3', text, 'command-group'));
+}
+function command(title, detail, fn, cls = '', symbol = '') {
+  const b = button('', fn, 'command ' + cls);
+  if (symbol) b.append(icon(symbol));
+  b.append(el('span', title));
+  if (detail) b.append(el('small', detail));
+  b.setAttribute('aria-label', [title, detail].filter(Boolean).join(' '));
+  $('commands').append(b);
+  return b;
+}
+function knownPlaces() {
+  return nodes.filter((n) => engine.state.unlocked.includes(n.id));
+}
+function drawMap() {
+  if (mode !== 'map') return;
+  const s = engine.state,
+    here = engine.nodes.get(s.node),
+    places = knownPlaces();
+  const options = map.filter(places, s);
+  const unseen = places.filter((n) => !s.visited.includes(n.id)).length;
+  $('map-count').textContent =
+    '解放 ' + places.length + ' / ' + nodes.length + '　未訪問 ' + unseen;
+  scene?.show(s, 'map', options);
   const root = $('commands');
   root.replaceChildren();
-  const group = (text) => root.append(el('p', text, 'command-group'));
-  const command = (title, detail, fn, { disabled = false, obtained = false } = {}) => {
-    const b = button('', fn, `command ${disabled ? 'locked' : ''} ${obtained ? 'obtained' : ''}`);
-    b.append(el('span', title), el('small', detail));
-    b.disabled = disabled;
-    root.append(b);
-    return b;
-  };
-  if (mode === 'map') {
-    $('command-title').textContent = '移動先を選ぶ';
-    $('command-count').textContent = `${engine.state.unlocked.length} PLACES`;
-    for (const area of [...new Set(nodes.map((n) => n.area))]) {
-      const list = nodes.filter((n) => n.area === area && engine.state.unlocked.includes(n.id));
-      if (!list.length) continue;
-      root.append(el('h3', area, 'map-list-area'));
-      for (const n of list)
-        command(n.name, engine.state.visited.includes(n.id) ? '訪問済' : '未訪問', () =>
-          travel(n.id, true),
-        );
-    }
-    return;
-  }
-  const n = engine.nodes.get(engine.state.node),
-    ms = markers.filter((m) => m.node === n.id);
-  $('command-title').textContent = '調査する';
-  $('command-count').textContent = 'COMMAND';
-  if (ms.length) {
-    group('発見の痕跡');
-    for (const m of ms) {
-      const seen = engine.state.seenMarkers.includes(m.id);
+  root.scrollTop = 0;
+  if (!options.visible.length) root.append(el('p', '条件に合う地点がない。', 'empty'));
+  const nearby = options.visible.filter((n) => here.exits.includes(n.id));
+  const other = options.visible.filter((n) => !here.exits.includes(n.id));
+  function list(label, items) {
+    if (!items.length) return;
+    group(label);
+    for (const n of items)
       command(
-        `${seen ? '再現する' : '人型を調べる'}：${label(m.caseId)}`,
-        seen ? '再生 →' : '未調査',
-        () => markerAction(m.id),
+        n.name,
+        s.visited.includes(n.id) ? '訪問済' : '未訪問',
+        () => travel(n.id, true),
+        'move',
+        'go',
       );
+  }
+  list('ここから続く通路', nearby);
+  for (const area of new Set(other.map((n) => n.area)))
+    list(
+      area,
+      other.filter((n) => n.area === area),
+    );
+}
+function renderCommands(n) {
+  const root = $('commands'),
+    s = engine.state;
+  const ms = markers.filter((m) => m.node === n.id);
+  const focusKey = root.contains(document.activeElement)
+    ? document.activeElement.dataset.key
+    : null;
+  const scroll = root.scrollTop;
+  root.replaceChildren();
+  if (ms.length) {
+    group(ms.every((m) => s.seenMarkers.includes(m.id)) ? '発見の再現' : '発見の痕跡');
+    for (const m of ms) {
+      const seen = s.seenMarkers.includes(m.id);
+      const action = seen ? '再現する' : '人型を調べる';
+      const b = command(
+        label(m.caseId),
+        seen ? '再現する' : '調べる',
+        () => markerAction(m.id),
+        'marker',
+        seen ? 'play' : 'search',
+      );
+      b.setAttribute('aria-label', action + '：' + label(m.caseId));
+      b.dataset.key = m.id;
     }
   }
   const evidence = engine.availableEvidence();
-  if (evidence.length) {
-    group('調べる');
-    for (const r of evidence) {
-      const got = engine.state.records.includes(r.id);
-      command(
-        r.title,
-        got ? '確認済' : '調べる →',
-        () =>
-          run(() => {
-            const result = engine.collect(r.id);
-            sound(got ? 'ui-confirm' : 'evidence-record');
-            save();
-            render(r.text + unlockedMessage(result.unlocked));
-            if (result.unlocked.length) toast(`${result.unlocked.length} 地点の輪郭が現れた。`);
-          }),
-        { obtained: got },
-      );
-    }
+  if (evidence.length) group('調べる');
+  for (const r of evidence) {
+    const got = s.records.includes(r.id);
+    const b = command(
+      r.title,
+      got ? '確認済' : '未調査',
+      () =>
+        run(() => {
+          const result = engine.collect(r.id);
+          sound(got ? 'ui-confirm' : 'evidence-record');
+          save();
+          render(r.text + unlockedMessage(result.unlocked), r.title);
+          if (result.unlocked.length) toast(result.unlocked.length + ' 地点の輪郭が現れた。');
+        }),
+      got ? 'clue obtained' : 'clue',
+    );
+    b.dataset.key = r.id;
   }
   if (!ms.length && !evidence.length)
     root.append(el('p', 'この場所に新しい痕跡は見つからない。', 'empty'));
-  group('移動する');
-  for (const id of n.exits) {
-    const target = engine.nodes.get(id),
-      open = engine.state.unlocked.includes(id);
-    command(open ? target.name : '輪郭のない通路', open ? '移動 →' : '未解放', () => travel(id), {
-      disabled: !open,
-    });
-  }
-  if (ms.some((m) => engine.state.found.includes(m.caseId)))
-    command('この現場のリポートを開く', '記入 →', () =>
-      showReports(ms.find((m) => engine.state.found.includes(m.caseId)).caseId),
+  const open = n.exits.filter((id) => s.unlocked.includes(id));
+  if (open.length) {
+    const toggle = button(
+      '移動先を選ぶ',
+      () => {
+        const expanded = toggle.getAttribute('aria-expanded') === 'true';
+        toggle.setAttribute('aria-expanded', String(!expanded));
+        if (!expanded) toggle.scrollIntoView({ block: 'center' });
+      },
+      'move-toggle',
     );
+    toggle.prepend(icon('go'));
+    toggle.setAttribute('aria-expanded', 'false');
+    root.append(toggle);
+  }
+  group('移動');
+  for (const id of open) command(engine.nodes.get(id).name, '', () => travel(id), 'move', 'go');
+  if (open.length < n.exits.length)
+    root.append(el('p', '未解放の通路　' + (n.exits.length - open.length), 'locked'));
+  const cases = [...new Set(ms.filter((m) => s.found.includes(m.caseId)).map((m) => m.caseId))];
+  for (const id of cases) {
+    command(
+      cases.length === 1 ? 'この現場のリポートを開く' : label(id) + 'のリポート',
+      '',
+      () => showReports(id),
+      'report-link',
+      'report',
+    );
+  }
+  const focus =
+    focusKey && [...root.querySelectorAll('[data-key]')].find((b) => b.dataset.key === focusKey);
+  root.scrollTop = focus ? scroll : 0;
+  if (focus) focus.focus({ preventScroll: true });
 }
+$('history').addEventListener('click', () => {
+  const root = openBook('調査履歴', 'この版での直近100件');
+  root.className = 'history';
+  showHistory(root, engine.state);
+});
+$('enlarge').addEventListener('click', () => {
+  $('zoom-art').src = sceneImage(engine.state.node);
+  $('zoom-art').alt = engine.nodes.get(engine.state.node).name;
+  $('zoom').showModal();
+});
+$('close-zoom').addEventListener('click', () => $('zoom').close());
 function startReplay(id) {
   if (!engine.canReplay(id)) return;
   const c = engine.cases.get(id);
   activeReplay = { id, line: 0 };
-  $('replay-title').textContent = c.label;
-  $('replay-context').textContent = c.discoveryAt
-    ? `発見が周知された場面 ／ 発言時刻 ${c.discoveryAt}`
-    : '人の声が途絶えた現場 ／ 客観的な再現';
+  $('replay-art').src = sceneImage(engine.state.node);
+  $('replay-title').textContent = engine.nodes.get(engine.state.node).name + '　／　' + c.label;
   audio.stopEffects();
   sound('replay-enter');
   syncAudio();
@@ -244,11 +307,22 @@ function showReplayLine() {
   const cue = replaySounds[`${c.id}:${activeReplay.line}`];
   if (!l.speaker && cue) sound(cue);
   $('replay-speaker').textContent = l.speaker ? name(l.speaker) : '現場の音と痕跡';
+  $('replay-context').textContent = l.speaker
+    ? '発言時刻　' + (c.discoveryAt || '不明')
+    : '客観描写';
+  $('previous-line').disabled = activeReplay.line === 0;
   $('replay-text').textContent = l.text;
+  replay.querySelector('.replay-line').scrollTop = 0;
   $('replay-page').textContent = `${activeReplay.line + 1} / ${c.lines.length}`;
   $('next-line').textContent =
     activeReplay.line === c.lines.length - 1 ? '再現を終える →' : '次へ →';
 }
+$('previous-line').addEventListener('click', () => {
+  if (!activeReplay?.line) return;
+  activeReplay.line--;
+  audio.stopEffects();
+  showReplayLine();
+});
 $('next-line').addEventListener('click', () =>
   run(() => {
     if (!activeReplay) return;
@@ -298,6 +372,12 @@ function openBook(title, kicker = 'INVESTIGATION ARCHIVE') {
   $('book-title').textContent = title;
   $('book-kicker').textContent = kicker;
   $('book-content').replaceChildren();
+  $('book-content').className = '';
+  book.classList.toggle(
+    'paper',
+    ['証拠と証言', '死亡リポート', '四十人の生徒名簿', '調査履歴'].includes(title),
+  );
+  book.scrollTop = 0;
   if (!book.open) {
     book.showModal();
     sound('notebook-open');
@@ -336,22 +416,18 @@ function journalDesk() {
 function visibleRecord(r) {
   const related = r.cases.filter((id) => engine.state.found.includes(id));
   const title =
-    r.kind === 'testimony' ? `${name(r.speaker)}　${r.spokenAt || '時刻不明'}` : r.title;
+    r.kind === 'testimony' ? `${name(r.speaker)}　発言時刻 ${r.spokenAt || '時刻不明'}` : r.title;
   const source = [
     engine.nodes.get(r.node).name,
     r.source || '現場の調査',
-    ...related.map(label),
+    ...related.map(label).filter((title) => !r.source?.includes(title)),
   ].join(' ／ ');
   return { id: r.id, kind: r.kind, title, source, text: r.text };
 }
 function recordCard(record) {
   const card = el('article', null, 'record-card');
   card.append(
-    el(
-      'span',
-      record.kind === 'evidence' ? '証拠 / FACT' : '証言 / STATEMENT',
-      `record-type ${record.kind}`,
-    ),
+    el('span', record.kind === 'evidence' ? '証拠' : '証言', `record-type ${record.kind}`),
     el('h3', record.title),
     el('p', record.text),
     el('p', record.source, 'source'),
@@ -364,7 +440,7 @@ function references() {
     .pins.filter((id) => acquired.has(id))
     .map((id) => visibleRecord(acquired.get(id)));
 }
-function showJournal(initial, returnCase = '') {
+function showJournal(initial, returnCase = null) {
   const desk = journalDesk();
   if (initial) desk.filters = { ...initial };
   const filters = desk.filters;
@@ -396,7 +472,7 @@ function showJournal(initial, returnCase = '') {
     search.focus({ preventScroll: true });
   });
   tools.append(stats, top, compare);
-  if (returnCase) {
+  if (returnCase !== null) {
     const back = button('リポートに戻る', () => {
       showReports(returnCase);
       book.scrollTop = 0;
@@ -517,53 +593,135 @@ function showJournal(initial, returnCase = '') {
   renderList();
   book.scrollTop = 0;
 }
-function showReports(onlyId = '') {
-  const root = openBook('死亡リポート', 'REPORT / FOUR FIELDS, THREE RECORDS');
-  root.append(
-    el(
-      'p',
-      '被害者・死因・凶器の個体・加害者を記す。正しいリポートが任意の三件そろうと確定する。未確定の回答は自由に修正できる。39件確定後は最後の一件を単独で照合する。',
-      'section-note',
-    ),
+function notebook() {
+  const notes = el('textarea');
+  notes.value = engine.state.notes;
+  notes.maxLength = 50000;
+  notes.setAttribute('aria-label', '調査メモ');
+  notes.placeholder = '気になった人物、矛盾、確かめたい場所…';
+  notes.addEventListener('input', () => {
+    engine.state.notes = notes.value;
+    save();
+  });
+  return notes;
+}
+function comparison(pinned, caseId) {
+  const pane = el('aside', null, 'report-references');
+  const heading = el('div', null, 'reference-head');
+  heading.append(el('h3', '比較中の記録'), el('span', pinned.length + ' / 2'));
+  const choose = button(
+    pinned.length ? '資料を選び直す' : '資料を選ぶ',
+    () => showJournal({}, caseId),
+    'choose',
   );
-  const actions = el('div', null, 'report-actions'),
-    result = el('p', '仮説は記入のたびに保存されます。');
+  const toggle = button(
+    '閉じる',
+    () => setOpen(!pane.classList.contains('expanded')),
+    'drawer-toggle',
+  );
+  function setOpen(open) {
+    pane.classList.toggle('expanded', open);
+    toggle.textContent = open ? '閉じる ↓' : '資料を開く ↑';
+    toggle.setAttribute('aria-expanded', String(open));
+  }
+  heading.append(toggle);
+  pane.append(heading);
+  const stack = el('div', null, 'reference-stack');
+  const cards = pinned.map(recordCard);
+  let index = 0;
+  if (!cards.length)
+    stack.append(
+      el('p', '証拠・証言から２件まで選べる。比較するときは「比較に追加」を押す。', 'empty'),
+    );
+  stack.append(...cards);
+  stack.setAttribute('aria-live', 'polite');
+  const controls = el('div', null, 'reference-controls');
+  controls.append(choose);
+  if (cards.length > 1) {
+    const flip = button(
+      '次の記録 →',
+      () => {
+        index = 1 - index;
+        flip.textContent = index ? '← 前の記録' : '次の記録 →';
+        cards.forEach((card, i) => card.classList.toggle('current', index === i));
+        stack.scrollTop = 0;
+      },
+      'flip',
+    );
+    controls.append(flip);
+  }
+  cards[0]?.classList.add('current');
+  pane.append(stack, controls);
+  setOpen(Boolean(pinned.length));
+  return pane;
+}
+function showReports(onlyId = '', fresh = []) {
+  const root = openBook('死亡リポート', 'REPORT');
+  const focused = Boolean(onlyId && onlyId !== 'pending');
+  const pinned = references();
+  const list = engine.state.found.filter(
+    (id) =>
+      !onlyId || (onlyId === 'pending' ? !engine.state.confirmed.includes(id) : id === onlyId),
+  );
+  const single = focused || list.length === 1;
+  const spread = single || pinned.length > 0;
+  const actions = el('div', null, 'report-actions');
+  const result = el('p', '仮説は自動保存。正しい３件をまとめて確定し、最後の１件は単独で照合。');
   result.id = 'report-result';
   result.setAttribute('aria-live', 'polite');
   actions.append(
-    button('リポートを照合する', () => checkReports(onlyId), 'primary'),
-    button(onlyId ? '全事件を表示' : '未確定だけ表示', () => showReports(onlyId ? '' : 'pending')),
     result,
+    button('リポートを照合する', () => checkReports(onlyId), 'primary'),
   );
-  const pinned = references();
-  if (pinned.length) {
-    const details = el('details', null, 'report-references');
-    details.open = Boolean(onlyId && onlyId !== 'pending');
-    const grid = el('div', null, 'archive-cards');
-    grid.append(...pinned.map(recordCard));
-    details.append(el('summary', `比較に選んだ記録（${pinned.length}件）`), grid);
-    root.append(details);
-  }
-  root.append(actions);
+  const toolbar = el('div', null, 'report-toolbar');
+  toolbar.append(
+    button(onlyId ? '全事件を表示' : '未確定だけ表示', () => showReports(onlyId ? '' : 'pending')),
+  );
+  if (list.length > 1) toolbar.append(el('span', list.length + ' 件'));
+  if (focused && engine.state.found.length > 1)
+    toolbar.prepend(
+      selectField(
+        '事件を切り替える',
+        engine.state.found.map((id) => [id, label(id)]),
+        onlyId,
+        showReports,
+      ),
+    );
+  root.className = 'reports';
   if (engine.state.confirmed.length === 40) {
     const banner = el('div', null, 'end-banner');
     banner.append(el('p', '四十人の記録が確定した。'), button('最終出席簿を閉じる', showEnding));
     root.append(banner);
   }
+  if (!list.length) {
+    root.append(
+      toolbar,
+      el(
+        'p',
+        engine.state.found.length
+          ? '未確定の事件はない。'
+          : 'まだ記入できる事件がない。人型を調べて事件を記録しよう。',
+        'empty',
+      ),
+    );
+    return;
+  }
+  const desk = el('div', null, spread ? 'spread' : 'all-reports');
+  const page = el('section', null, 'report-page');
   const grid = el('div', null, 'report-grid');
-  root.append(grid);
-  const list = engine.state.found.filter(
-    (id) =>
-      !onlyId || (onlyId === 'pending' ? !engine.state.confirmed.includes(id) : id === onlyId),
-  );
-  if (!list.length)
-    grid.append(el('p', 'まだ記入できる事件がない。人型を調べて事件を記録しよう。', 'empty'));
+  if (spread) desk.append(comparison(pinned, single ? list[0] : onlyId));
+  if (engine.state.found.length > 1) page.append(toolbar);
+  page.append(grid);
+  desk.append(page);
+  root.append(desk);
   for (const id of list) {
     const c = engine.cases.get(id),
       confirmed = engine.state.confirmed.includes(id),
       report = engine.state.reports[id] || {};
     const card = el('article', null, `report-card ${confirmed ? 'confirmed' : ''}`);
     card.dataset.case = id;
+    if (fresh.includes(id)) card.classList.add('just-confirmed');
+    card.append(el('span', confirmed ? '確定' : '未確定', 'stamp'));
     card.append(
       el('span', `記録 ${id.slice(-2)} ／ ${engine.nodes.get(c.node).name}`, 'eyebrow'),
       el('h3', c.label),
@@ -596,8 +754,16 @@ function showReports(onlyId = '') {
       fields,
       button('この事件の証拠・証言', () => showJournal({ caseId: id }, id), 'crosslink'),
     );
+    if (!single) card.append(button('見開きで記入', () => showReports(id), 'crosslink'));
     grid.append(card);
   }
+  if (single) {
+    const note = el('label', '推理メモ（この版の全事件で共有）', 'report-note');
+    note.append(notebook());
+    page.append(note);
+  }
+  page.append(actions);
+  if (fresh.length) grid.querySelector('.just-confirmed')?.scrollIntoView({ block: 'nearest' });
 }
 function checkReports(onlyId = '', automatic = false) {
   const result = engine.checkReports();
@@ -605,7 +771,7 @@ function checkReports(onlyId = '', automatic = false) {
   if (result.confirmed.length) {
     sound(result.complete ? 'all-confirmed' : 'report-confirm');
     render(`${result.confirmed.length} 件のリポートが確定した。`);
-    showReports(onlyId);
+    showReports(onlyId === 'pending' ? '' : onlyId, result.confirmed);
     $('report-result').textContent = `${result.confirmed.length} 件が確定した。`;
     toast(`${result.confirmed.length} 件の記録が確定した。`);
     if (result.complete) showEnding();
@@ -670,7 +836,11 @@ function showSettings() {
     ],
     [
       '操作',
-      'ボタン・選択欄をクリック、またはタップ。Tabで項目を移動し、Enterで決定する。手帳と再現はEscapeでも閉じられる。音は右下で切り替える。',
+      'ボタン・選択欄をクリック、またはタップ。Tabで項目を移動し、Enterで決定する。手帳と再現はEscapeでも閉じられる。音は右上で切り替える。絵の下で長い文章を送れる。履歴からはこの版で直近に読んだ調査文を開ける。',
+    ],
+    [
+      '比較と記入',
+      '調査手帳で資料を２件まで比較に追加できる。各事件のリポートを開くと、選んだ資料の隣で仮説を書ける。スマホでは「資料を開く」で呼び出し、「次の記録」で切り替える。推理メモはこの版の全事件で共有する。',
     ],
     [
       'リポート',
@@ -682,16 +852,7 @@ function showSettings() {
   ];
   for (const [h, p] of sections) root.append(el('h3', h), el('p', p));
   root.append(el('h3', '自分のメモ'));
-  const notes = el('textarea');
-  notes.value = engine.state.notes;
-  notes.maxLength = 50000;
-  notes.setAttribute('aria-label', '調査メモ');
-  notes.placeholder = '気になった人物、矛盾、確かめたい場所…';
-  notes.addEventListener('input', () => {
-    engine.state.notes = notes.value;
-    save();
-  });
-  root.append(notes);
+  root.append(notebook());
   const actions = el('div', null, 'actions');
   actions.append(
     button('セーブを書き出す', () => {
@@ -812,23 +973,15 @@ function showEnding() {
   for (const p of engine.data.ending) root.append(el('p', p));
   root.append(button('記録を読み返す', () => showReports(), 'primary'));
 }
-// Clear presentation class whenever another book section replaces its content.
-const observer = new MutationObserver(() => {
-  if (
-    !['オプション・手引き・保存', '白鐘学園・最終出席簿', '最終出席簿'].includes(
-      $('book-title').textContent,
-    )
-  )
-    $('book-content').className = '';
-});
-observer.observe($('book-title'), { childList: true });
 $('explore-tab').addEventListener('click', () => {
   mode = 'explore';
+  window.scrollTo(0, 0);
   sound();
   render();
 });
 $('map-tab').addEventListener('click', () => {
   mode = 'map';
+  window.scrollTo(0, 0);
   sound();
   render();
 });
@@ -839,7 +992,8 @@ $('settings-tab').addEventListener('click', showSettings);
 $('sound-toggle').addEventListener('click', () => {
   muted = !muted;
   audio.setEnabled(!muted);
-  $('sound-toggle').textContent = `音：${muted ? '切' : '入'}`;
+  $('sound-toggle').replaceChildren(icon(muted ? 'mute' : 'sound'));
+  $('sound-toggle').title = `音：${muted ? '切' : '入'}`;
   $('sound-toggle').setAttribute('aria-pressed', !muted);
   sound();
 });
@@ -858,7 +1012,7 @@ async function boot() {
   // Canvas text does not automatically reflow when a web font arrives.
   const glyphs =
     nodes.map((n) => n.name).join('') +
-    '白鐘学園残された場所解放現在地未訪問確定済再現する人型を調べる未解放訪問済白い線解放された接続場所を選んで移動';
+    '白鐘学園残された場所解放現在地未訪問確定済再現する人型を調べる未解放訪問済白い線解放された接続場所を選んで移動発見を再現隣接地点';
   await Promise.all([
     document.fonts.load('16px "Noto Sans JP"', glyphs),
     document.fonts.load('23px "Noto Serif JP"', '白鐘学園残された場所'),

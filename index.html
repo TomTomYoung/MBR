@@ -15,66 +15,102 @@
       <header class="masthead">
         <div class="brand">
           <span class="seal" aria-hidden="true">白</span>
-          <div>
-            <span class="eyebrow">MBR / A RECORD OF FORTY LIVES</span>
-            <h1>白鐘学園<span>最終出席簿</span></h1>
-            <span id="edition-label" class="eyebrow">第3版（最新）</span>
-          </div>
+          <h1><span>白鐘学園</span>最終出席簿</h1>
         </div>
-        <div class="progress-block">
-          <span class="eyebrow">確定した記録</span>
-          <p><span id="confirmed-count">00</span><span class="muted"> / 40</span></p>
-          <div class="progress-track"><span id="progress-fill"></span></div>
+        <nav class="nav" aria-label="調査メニュー">
+          <button id="explore-tab" aria-pressed="true" data-icon="search">探索</button>
+          <button id="map-tab" aria-pressed="false" data-icon="map">地図</button>
+          <button id="journal-tab" data-icon="book" aria-label="証拠・証言">
+            <span class="wide">証拠・証言</span><span class="compact">手帳</span
+            ><span id="record-count">00</span>
+          </button>
+          <button id="reports-tab" data-icon="report">リポート</button>
+          <button id="people-tab" data-icon="people" aria-label="生徒名簿">名簿</button>
+        </nav>
+        <div class="tools">
+          <span class="progress-block">確定 <strong id="confirmed-count">00</strong> / 40</span>
+          <button
+            id="sound-toggle"
+            aria-label="音"
+            title="音：切"
+            aria-pressed="false"
+            data-icon="mute"
+          ></button>
+          <button
+            id="settings-tab"
+            aria-label="オプション・保存"
+            title="オプション・保存"
+            data-icon="settings"
+          ></button>
         </div>
       </header>
-      <nav class="nav" aria-label="調査メニュー">
-        <button id="explore-tab" class="selected" aria-pressed="true">探索</button>
-        <button id="map-tab" aria-pressed="false">地図</button>
-        <button id="journal-tab">証拠・証言 <span id="record-count">0</span></button>
-        <button id="reports-tab">リポート</button>
-        <button id="people-tab">生徒名簿</button>
-        <button id="settings-tab" class="nav-end">オプション・保存</button>
-      </nav>
-      <main>
+      <main class="investigation-layout">
         <div class="location-bar">
-          <div>
-            <span id="area-label" class="eyebrow">入口</span>
-            <h2 id="location-name">正門</h2>
-          </div>
-          <span id="location-meta">残された事実を調べる</span>
+          <span id="area-label">入口</span>
+          <h2 id="location-name">正門</h2>
+          <span class="place-index">地点 <span id="scene-label">01</span></span>
         </div>
-        <div class="investigation-layout">
-          <section class="scene-panel" aria-label="地点の情景">
-            <div
-              id="stage"
-              role="img"
-              aria-label="正門の白黒の情景。調査は右のコマンドからも行えます。"
-            >
+        <div class="map-bar map-only">
+          <h2>学園の地図</h2>
+          <span id="map-count"></span>
+          <div class="route-mode">
+            <button id="near-routes" aria-pressed="true">現在地の経路</button
+            ><button id="all-routes" aria-pressed="false">全経路</button>
+          </div>
+        </div>
+        <section class="scene-panel" aria-label="地点の情景">
+          <div class="picture">
+            <div id="stage" role="img" aria-label="正門の白黒の情景">
               <p class="loading">残された景色を読み込んでいます…</p>
             </div>
-            <div class="scene-caption">
-              <span class="eyebrow" id="scene-label">SCENE / 01</span
-              ><span id="scene-hint">白い人型を調べ、発見の瞬間を再現する。</span>
+            <button
+              id="enlarge"
+              data-icon="expand"
+              aria-label="情景を拡大"
+              title="情景を拡大"
+            ></button>
+          </div>
+          <div class="message-box">
+            <div class="message-head">
+              <span id="message-label">現場の様子</span>
+              <span class="rule"></span>
+              <div id="paging" hidden>
+                <button id="prev-page" aria-label="前の文章">‹</button><span id="page-count"></span
+                ><button id="next-page" aria-label="次の文章">›</button>
+              </div>
+              <button id="history" data-icon="clock">履歴</button>
             </div>
-            <div class="message-box" aria-live="polite" aria-atomic="true">
-              <span class="eyebrow">調査記録</span>
-              <p id="message">校門の前に、一通の調査依頼が残っている。</p>
+            <p id="message" aria-live="polite" aria-atomic="true"></p>
+          </div>
+          <div class="map-only legend">
+            <span>■ 現在地</span><span>□ 隣接地点</span><span>◤ 未訪問</span
+            ><span>解放した地点へ直接移動できる。</span>
+          </div>
+        </section>
+        <aside class="commands-panel" aria-label="調査と移動">
+          <div class="map-only map-tools">
+            <input
+              type="search"
+              id="map-search"
+              aria-label="地点名を検索"
+              placeholder="地点名を検索"
+            />
+            <div class="map-options">
+              <select id="map-area" aria-label="区画を選ぶ"></select
+              ><label><input type="checkbox" id="unvisited" /> 未訪問のみ</label>
             </div>
-          </section>
-          <aside class="commands-panel">
-            <div class="panel-heading">
-              <h3 id="command-title">調査する</h3>
-              <span id="command-count" class="eyebrow"></span>
-            </div>
-            <div id="commands"></div>
-          </aside>
-        </div>
+          </div>
+          <div id="commands"></div>
+        </aside>
       </main>
       <footer>
-        <span id="save-status">調査は自動で保存されます</span><span>事実は残る。言葉は揺れる。</span
-        ><button id="sound-toggle" aria-pressed="false">音：切</button>
+        <span id="edition-label"></span><span id="location-meta"></span
+        ><span id="save-status" role="status">調査は自動で保存されます</span>
       </footer>
     </div>
+    <dialog id="zoom" aria-label="情景の拡大">
+      <img id="zoom-art" alt="" /><button id="close-zoom">閉じる ×</button>
+    </dialog>
     <dialog id="book" aria-labelledby="book-title">
       <div class="book-head">
         <div>
@@ -86,19 +122,23 @@
       <div id="book-content"></div>
     </dialog>
     <dialog id="replay" aria-labelledby="replay-title">
+      <img id="replay-art" alt="" />
       <div class="replay-top">
-        <span class="eyebrow">RECONSTRUCTION</span
-        ><button id="stop-replay" aria-label="再現を中断する">中断 ×</button>
+        <span>発見の再現</span>
+        <h2 id="replay-title"></h2>
+        <button id="stop-replay" aria-label="再現を中断する">×　中断</button>
       </div>
-      <h2 id="replay-title"></h2>
-      <p id="replay-context"></p>
-      <div class="replay-line">
-        <p id="replay-speaker"></p>
+      <div class="replay-line" aria-live="polite" aria-atomic="true">
+        <div class="speaker-line">
+          <p id="replay-speaker"></p>
+          <p id="replay-context"></p>
+        </div>
         <p id="replay-text"></p>
       </div>
       <div class="replay-bottom">
-        <span id="replay-page" class="eyebrow"></span
-        ><button id="next-line" class="primary">次へ →</button>
+        <button id="previous-line">←　前の行</button>
+        <span id="replay-page"></span>
+        <button id="next-line" class="primary">次へ →</button>
       </div>
     </dialog>
     <div id="toast" role="status" aria-live="polite"></div>
