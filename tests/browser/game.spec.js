@@ -95,3 +95,84 @@ test('mobile canvas, map and journal remain within viewport', async ({ page }) =
   await page.getByRole('button', { name: '温室・水路縁 未訪問' }).click();
   await expect(page.locator('#location-name')).toHaveText('温室・水路縁');
 });
+
+test('search only collected text, compare across filters and return to the same draft', async ({
+  page,
+}) => {
+  const e = new Investigation();
+  e.state.started = true;
+  e.collect('arrival');
+  e.travel('infirmary', { jump: true });
+  const marker = gameData.markers.find((m) => m.node === 'infirmary');
+  e.discover(marker.id);
+  e.finishReplay(marker.caseId);
+  e.collect('e07b');
+  await page.setViewportSize({ width: 360, height: 760 });
+  await page.addInitScript(
+    (save) => localStorage.setItem('mbr-investigation-v2', save),
+    e.exportSave(),
+  );
+  await page.goto('/');
+  await page.locator('#reports-tab').click();
+  const report = page.locator(`[data-case="${marker.caseId}"]`);
+  await report.locator('[data-field=victim]').selectOption('p04');
+  const stored = () => page.evaluate(() => localStorage.getItem('mbr-investigation-v2'));
+  const before = await stored();
+  await report.locator('.crosslink').click();
+  const query = page.getByRole('searchbox');
+  await query.fill('寝台下の制服');
+  await expect(page.locator('.record-card')).toHaveCount(0);
+  await query.fill('白石環　０９：３２');
+  await expect(page.locator('.record-card')).toHaveCount(2);
+  await page.locator('[data-pin="t07a"]').click();
+  await query.fill('天井蓋　保健室');
+  await page.locator('[data-pin="e07b"]').click();
+  await page.getByRole('button', { name: '条件を解除' }).click();
+  await expect(page.locator('[data-pin="arrival"]')).toBeDisabled();
+  await page.getByRole('button', { name: '比較 2/2' }).click();
+  await expect(query).toBeHidden();
+  await expect(page.locator('.record-card')).toHaveCount(2);
+  await expect(page.locator('.record-card h3').first()).toContainText('白石 環');
+  await expect(page.locator('.record-card h3').last()).toContainText('天井蓋の白粉');
+  await expect(page.locator('#book')).toBeVisible();
+  expect(await page.locator('#book').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({ path: 'test-results/compare-mobile.png' });
+  await page.getByRole('button', { name: 'リポートに戻る' }).click();
+  await expect(report.locator('[data-field=victim]')).toHaveValue('p04');
+  await expect(page.locator('.report-references .record-card')).toHaveCount(2);
+  expect(await stored()).toEqual(before);
+  await page.locator('#close-book').click();
+  await page.locator('#journal-tab').click();
+  await page.getByRole('button', { name: '比較 2/2' }).click();
+  await page.locator('[data-pin="e07b"]').click();
+  await page.locator('[data-pin="t07a"]').click();
+  await expect(query).toBeVisible();
+  await expect(page.getByRole('button', { name: '比較 0/2' })).toBeDisabled();
+});
+
+test('full journal supports time order and two cards from different cases', async ({ page }) => {
+  const e = fullSave();
+  await page.addInitScript(
+    (save) => localStorage.setItem('mbr-investigation-v2', save),
+    e.exportSave(),
+  );
+  await page.goto('/');
+  await page.locator('#journal-tab').click();
+  await expect(page.locator('.record-card')).toHaveCount(e.state.records.length);
+  await page.getByLabel('表示順').selectOption('time');
+  const listed = await page
+    .locator('[data-pin]')
+    .evaluateAll((items) => items.map((item) => item.dataset.pin));
+  expect(listed).toEqual(e.getRecords().map((record) => record.id));
+  const first = e.getRecords().find((record) => record.cases.length);
+  const second = e
+    .getRecords()
+    .find((record) => record.cases.length && !record.cases.includes(first.cases[0]));
+  for (const record of [first, second]) {
+    await page.getByRole('combobox', { name: '事件', exact: true }).selectOption(record.cases[0]);
+    await page.locator(`[data-pin="${record.id}"]`).click();
+  }
+  await page.getByRole('button', { name: '比較 2/2' }).click();
+  await expect(page.locator('.record-card')).toHaveCount(2);
+  await page.screenshot({ path: 'test-results/compare-desktop.png' });
+});

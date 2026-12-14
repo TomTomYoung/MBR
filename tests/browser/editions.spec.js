@@ -145,3 +145,35 @@ test('reset changes only the selected edition and a corrupt other save cannot be
   await expect(page.locator('#toast')).toContainText('版を切り替えられませんでした');
   expect(await page.evaluate(() => localStorage.getItem('mbr-investigation-v1'))).toBe('broken');
 });
+
+test('journal comparisons stay in their edition and are cleared on reset', async ({ page }) => {
+  await page.addInitScript(
+    (first) => localStorage.setItem('mbr-investigation-v1', first),
+    firstEditionSave(),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: '調査を始める →' }).click();
+  await page.getByRole('button', { name: /島へ届いた調査資料/ }).click();
+  await page.locator('#journal-tab').click();
+  await page.getByRole('searchbox').fill('正門');
+  await page.locator('[data-pin="arrival"]').click();
+  for (const id of ['1', '2']) {
+    await options(page);
+    await page.getByLabel('プレイする版').selectOption(id);
+    await page.locator('#close-book').click();
+    await page.locator('#journal-tab').click();
+    await expect(page.getByRole('searchbox')).toHaveValue(id === '2' ? '正門' : '');
+    await expect(page.locator('[data-pin="arrival"]')).toHaveAttribute(
+      'aria-pressed',
+      String(id === '2'),
+    );
+  }
+  await options(page);
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: '調査を最初からやり直す' }).click();
+  await page.getByRole('button', { name: '調査を始める →' }).click();
+  await page.locator('#journal-tab').click();
+  await expect(page.getByRole('searchbox')).toHaveValue('');
+  await expect(page.getByRole('button', { name: '比較 0/2' })).toBeDisabled();
+  await expect(page.locator('.record-card')).toHaveCount(0);
+});
