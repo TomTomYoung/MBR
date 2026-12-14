@@ -3,12 +3,12 @@ import '@fontsource/noto-serif-jp/400.css';
 import '@fontsource/noto-sans-jp/400.css';
 import './style.css';
 import { EditionStorage, investigationFromSave } from './edition-storage.js';
-import { editions } from './data/editions.js';
+import { DEFAULT_EDITION, editions } from './data/editions.js';
 import { ArchiveScene } from './scene.js';
 import { ArchiveAudio } from './audio.js';
 import { audioAssets } from './audio-assets.js';
 import { replaySounds, outdoorNodes } from './data/media.js';
-import { nodes, people, weapons, causes, markers } from './data/game.js';
+import { nodes, people, causes, markers } from './data/game.js';
 
 const $ = (id) => document.getElementById(id);
 const editionStorage = new EditionStorage({
@@ -573,7 +573,7 @@ function showReports(onlyId = '') {
     const types = [
       ['victim', '被害者', people.map((p) => [p.id, p.name])],
       ['cause', '死因', causes.map((x) => [x, x])],
-      ['weapon', '凶器・設備', weapons.map((w) => [w.id, w.name])],
+      ['weapon', '凶器・設備', engine.data.weapons.map((w) => [w.id, w.name])],
       ['killer', '加害者', [...people.map((p) => [p.id, p.name]), ['none', 'なし（事故）']]],
     ];
     for (const [key, title, values] of types) {
@@ -642,7 +642,7 @@ function showSettings() {
   const root = openBook('オプション・手引き・保存');
   root.className = 'guide';
   root.append(
-    el('h3', '文章の版'),
+    el('h3', 'シナリオの版'),
     selectField(
       'プレイする版',
       Object.values(editions).map((edition) => [String(edition.id), edition.label]),
@@ -651,9 +651,10 @@ function showSettings() {
     ),
     el(
       'p',
-      '初期設定は第2版です。進行・リポート・メモは版ごとに保存され、切り替えるとその版の続きから再開します。',
+      `初期設定は${editions[DEFAULT_EDITION].label}です。選んだ版は次回も開きます。進行・リポート・メモは版ごとに保存されます。`,
     ),
   );
+  if (!engine.state.started) root.append(button('導入に戻る', showIntro));
   const sections = [
     [
       '残された空間',
@@ -673,7 +674,10 @@ function showSettings() {
     ],
     [
       'リポート',
-      '凶器はW番号などの個体まで選ぶ。事故の加害者と凶器には「なし」を選ぶ。三件そろうまでは部分的な正誤は示されない。未確定の間は何度でも書き直せる。',
+      (engine.data.edition === 3
+        ? '第3版の管理番号は名簿の順番とは無関係。同じ番号の品は、持ち主が替わっても同じ個体だ。'
+        : '凶器はW番号などの個体まで選ぶ。') +
+        '事故の加害者と凶器には「なし」を選ぶ。三件そろうまでは部分的な正誤は示されない。未確定の間は何度でも書き直せる。',
     ],
   ];
   for (const [h, p] of sections) root.append(el('h3', h), el('p', p));

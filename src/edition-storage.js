@@ -27,7 +27,7 @@ export class EditionStorage {
     let id = DEFAULT_EDITION;
     try {
       const preferred = storage.getItem(EDITION_KEY);
-      if (preferred === '1' || preferred === '2') id = Number(preferred);
+      if (Object.hasOwn(editions, preferred)) id = Number(preferred);
     } catch {
       this.warning = storageWarning;
     }
@@ -38,7 +38,7 @@ export class EditionStorage {
     } catch (error) {
       this.warning = `保存データを読み込めませんでした。${error.message} 新しい調査を始められます。`;
     }
-    // Also retain both sessions in memory if browser storage is unavailable.
+    // Also retain all sessions in memory if browser storage is unavailable.
     this.sessions = new Map([[id, this.engine]]);
   }
   get edition() {

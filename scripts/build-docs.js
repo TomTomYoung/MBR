@@ -1,12 +1,12 @@
 import { writeFileSync } from 'node:fs';
-import { people, weapons } from '../src/data/game.js';
+import { people } from '../src/data/game.js';
 import { editions } from '../src/data/editions.js';
 import { solutions } from '../src/data/solutions.js';
 const name = (id) => people.find((p) => p.id === id)?.name || 'なし（事故）';
-const weapon = (id) => weapons.find((w) => w.id === id)?.name || id;
 for (const edition of Object.values(editions)) {
   const gameData = edition.data;
-  const suffix = edition.id === 1 ? '' : '_V2';
+  const weapon = (id) => gameData.weapons.find((w) => w.id === id)?.name || id;
+  const suffix = edition.id === 1 ? '' : `_V${edition.id}`;
   const place = (id) => gameData.nodes.find((n) => n.id === id).name;
   const record = (id) => gameData.records.find((r) => r.id === id);
   let out =
@@ -46,11 +46,11 @@ for (const edition of Object.values(editions)) {
   console.log(
     `Documented ${edition.label}: ${gameData.cases.length} cases and ${gameData.nodes.length} nodes.`,
   );
-  if (edition.id === 2) {
-    const narrative = `# 第2版・導入、結末、共通資料\n\nこのファイルは npm run docs で生成します。結末のネタバレを含みます。\n\n## 導入\n\n${gameData.intro.join('\n\n')}\n\n## 結末\n\n${gameData.ending.join('\n\n')}\n\n## 共通・追加資料\n\n`;
+  if (edition.id >= 2) {
+    const narrative = `# 第${edition.id}版・導入、結末、共通資料\n\nこのファイルは npm run docs で生成します。結末のネタバレを含みます。\n\n## 導入\n\n${gameData.intro.join('\n\n')}\n\n## 結末\n\n${gameData.ending.join('\n\n')}\n\n## 共通・追加資料\n\n`;
     const ids = ['arrival', 'e15d', 'e23d', 't36x', 't20x'];
     writeFileSync(
-      'doc/scenario/NARRATIVE_V2.md',
+      `doc/scenario/NARRATIVE${suffix}.md`,
       narrative +
         ids
           .map((id) => {

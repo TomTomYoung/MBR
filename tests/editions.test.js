@@ -114,7 +114,7 @@ test('default is latest even with a legacy save; switching preserves independent
   assert.equal(session.edition.id, DEFAULT_EDITION);
   assert.equal(session.engine.state.node, 'gate');
   assert.equal(storage.getItem(editions[1].saveKey), old);
-  session.engine.state.notes = '第2版のメモ';
+  session.engine.state.notes = '第3版のメモ';
   session.engine.collect('arrival');
   session.engine.travel('studio', { jump: true });
   session.select(1);
@@ -123,10 +123,16 @@ test('default is latest even with a legacy save; switching preserves independent
   assert.equal(storage.getItem(EDITION_KEY), '1');
   assert.equal(new EditionStorage(storage).edition.id, 1);
   session.select(2);
+  assert.equal(session.engine.state.node, 'gate');
+  session.engine.state.notes = '第2版のメモ';
+  session.select(3);
+  assert.equal(new EditionStorage(storage).edition.id, 3);
   assert.equal(session.engine.state.node, 'studio');
-  assert.equal(session.engine.state.notes, '第2版のメモ');
+  assert.equal(session.engine.state.notes, '第3版のメモ');
   session.engine.reset();
   session.save();
+  session.select(2);
+  assert.equal(session.engine.state.notes, '第2版のメモ');
   session.select(1);
   assert.equal(session.engine.state.node, 'infirmary');
   assert.equal(session.engine.state.notes, '初版のメモ');
@@ -139,7 +145,7 @@ test('legacy exports route to edition 1; a mismatched or unknown edition never l
   const before = latest.exportSave();
   assert.throws(() => latest.loadSave(legacySave()), /別の版/);
   assert.equal(latest.exportSave(), before);
-  for (const edition of [0, 3, null, '2', {}, '__proto__']) {
+  for (const edition of [0, 4, null, '2', {}, '__proto__']) {
     assert.throws(() => investigationFromSave(JSON.stringify({ ...latest.state, edition })));
   }
 });
@@ -154,22 +160,26 @@ test('corrupt destination save leaves the selected edition, storage and progress
   const before = [...storage.values];
   const engineBefore = session.engine.exportSave();
   assert.throws(() => session.select(1));
-  assert.equal(session.edition.id, 2);
+  assert.equal(session.edition.id, DEFAULT_EDITION);
   assert.equal(session.engine.exportSave(), engineBefore);
   assert.deepEqual([...storage.values], before);
 });
 
-test('unavailable browser storage still keeps both editions in memory and reports save failure', () => {
+test('unavailable browser storage still keeps all editions in memory and reports save failure', () => {
   const unavailable = () => {
     throw new Error('blocked');
   };
   const session = new EditionStorage({ getItem: unavailable, setItem: unavailable });
+  session.engine.state.notes = '第3版を保持';
+  session.select(2);
   session.engine.state.notes = '第2版を保持';
   assert.equal(session.save(), false);
   session.select(1);
   session.engine.state.notes = '初版を保持';
   session.select(2);
   assert.equal(session.engine.state.notes, '第2版を保持');
+  session.select(3);
+  assert.equal(session.engine.state.notes, '第3版を保持');
   assert.match(session.warning, /保存ができません/);
   session.select(1);
   assert.equal(session.engine.state.notes, '初版を保持');
@@ -179,13 +189,79 @@ test('invalid preference falls back to latest and cross-edition import replaces 
   const storage = memoryStorage();
   storage.setItem(EDITION_KEY, '99');
   const session = new EditionStorage(storage);
-  assert.equal(session.edition.id, 2);
+  assert.equal(session.edition.id, DEFAULT_EDITION);
   session.engine.state.notes = 'latest';
   session.activate(investigationFromSave(legacySave()));
   session.save();
   assert.equal(session.edition.id, 1);
-  session.select(2);
+  session.select(DEFAULT_EDITION);
   assert.equal(session.engine.state.notes, 'latest');
   const savedFirst = investigationFromSave(storage.getItem(editions[1].saveKey));
   assert.equal(savedFirst.state.notes, '初版のメモ');
+});
+
+test('edition 3 changes every passage and preserves edition 2 and the investigation rules', () => {
+  const old = editions[2].data;
+  const latest = editions[3].data;
+  assert.equal(DEFAULT_EDITION, Math.max(...Object.values(editions).map((e) => e.id)));
+  assert.equal(new Investigation().data, latest);
+  assert.equal(
+    createHash('sha256').update(JSON.stringify(old)).digest('hex'),
+    'b7dab03a7967cae4039fca3fd45e74782d607ce0f0e957f3943f7ffd1cbb6e01',
+  );
+  function structure(data) {
+    const { edition, intro, ending, weapons, ...rest } = structuredClone(data);
+    for (const node of rest.nodes) delete node.description;
+    for (const scene of rest.cases) for (const line of scene.lines) delete line.text;
+    for (const record of rest.records) {
+      delete record.title;
+      delete record.text;
+      if (record.id === 't40x0') delete record.source;
+    }
+    return { ...rest, itemIds: weapons.map((item) => item.id).sort() };
+  }
+  assert.deepEqual(structure(latest), structure(old));
+  assert.equal(latest.records.length, 240);
+  for (const [i, r] of latest.records.entries()) assert.notEqual(r.text, old.records[i].text, r.id);
+  for (const [i, n] of latest.nodes.entries())
+    assert.notEqual(n.description, old.nodes[i].description, n.id);
+  for (const [i, scene] of latest.cases.entries())
+    scene.lines.forEach((l, j) => assert.notEqual(l.text, old.cases[i].lines[j].text, scene.id));
+  assert.notDeepEqual(latest.intro, old.intro);
+  assert.notDeepEqual(latest.ending, old.ending);
+});
+
+test('edition 3 journal and reports use the same inventory numbers independent of roll call', () => {
+  const { weapons, cases, records } = editions[3].data;
+  const codes = new Map();
+  for (const [index, item] of weapons.entries()) {
+    if (item.id === 'none') continue;
+    const code = item.name.split('｜')[0];
+    assert.match(code, /^[WG]\d{3}$/);
+    assert.equal(code[0], item.id[0]);
+    assert.ok(Number(code.slice(-2)) > 40);
+    assert.notEqual(index + 1, Number(item.id.slice(1)));
+    codes.set(item.id, code);
+  }
+  assert.equal(new Set(codes.values()).size, 43);
+  const text = (id) => records.find((r) => r.id === id).text;
+  for (const scene of cases) {
+    const { weapon } = solutions[scene.id];
+    if (weapon !== 'none')
+      assert.ok(scene.evidence.some((id) => text(id).includes(codes.get(weapon))), scene.id);
+  }
+  const visible = [...records, ...cases.flatMap((c) => c.lines)].map((r) => r.text).join('\n');
+  assert.doesNotMatch(visible, /[WG]\d{2}(?!\d)/);
+  for (const id of ['e07c', 'e32b', 'e01b']) assert.ok(text(id).includes(codes.get('W14')), id);
+});
+
+test('the opening report can be checked against the time of writing, the incident and filing', () => {
+  const { intro, cases, records } = editions[3].data;
+  const text = (id) => records.find((r) => r.id === id).text;
+  assert.ok(intro.join('').includes(text('t40x0')));
+  assert.doesNotMatch(intro.join(''), /予約|22:39|23:00/);
+  const final = cases.find((c) => c.testimony.includes('t40x0'));
+  assert.doesNotMatch(final.lines.map((l) => l.text).join(''), /予約/);
+  assert.match(text('e40b'), /作成 22:39.*予約提出 23:00/);
+  assert.match(text('e39b'), /22:53:58.*22:54/);
 });
