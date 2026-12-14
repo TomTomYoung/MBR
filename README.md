@@ -2,7 +2,9 @@
 
 証拠と証言を手掛かりに、四十人の生徒の最期を調べるコマンド選択型ミステリーです。HTML・JavaScript・Phaser 3で実装しています。
 
-**初期設定は第2版です。** GAMEBOOKの文章モデルv1.2bを使い、全40事件の再現・証拠・証言、41地点の情景、導入と結末を改稿しました。「オプション・保存」→「プレイする版」から初版へ切り替えられます。進行・リポート・メモは版ごとに保存し、次回は選んだ版から再開します。従来のセーブは初版として読み込めます。[改稿方針と参照元](doc/scenario/EDITION_2.md)
+**初期設定は第3版です。** 島から届いた最後の報告を手に、四十人の返事が残る点呼から調査を始めます。第3版では、出席番号とは別の管理番号を使います。複数の現場で同じ番号を見かけたら、証拠・証言で検索し、誰の手に渡ったかを追ってください。
+
+導入の「オプション・版の切替」またはゲーム中の「オプション・保存」→「プレイする版」から初版・第2版・第3版を選べます。次回も選んだ版が開きます。進行・リポート・調査メモは版ごとに保存されます。版情報のない旧セーブは初版で開きます。[第3版の改稿内容（ネタバレあり）](doc/scenario/EDITION_3.md)
 
 [ブラウザで遊ぶ（GitHub Pages）](https://tomtomyoung.github.io/MBR/)
 
@@ -56,8 +58,8 @@ mainへの更新は、テスト・資料整合性・ビルド・ブラウザ操�
 
 ## 資料と編集
 
-[資料の入口](doc/README.md)、[確定仕様](doc/design/SPEC.md)、[第2版の全事件本文](doc/scenario/PLAYABLE_CASES_V2.md)、[第2版の地点と解放条件](doc/scenario/NODES_V2.md)、[実装状況](doc/STATUS.md)を参照してください。[初版の本文](doc/scenario/PLAYABLE_CASES.md)も保持しています。事件本文と正解にはネタバレが含まれます。
+[資料の入口](doc/README.md)、[確定仕様](doc/design/SPEC.md)、[第3版の全事件本文](doc/scenario/PLAYABLE_CASES_V3.md)、[第3版の地点と解放条件](doc/scenario/NODES_V3.md)、[実装状況](doc/STATUS.md)を参照してください。[初版の本文](doc/scenario/PLAYABLE_CASES.md)も保持しています。事件本文と正解にはネタバレが含まれます。
 
-src/data/case-text.jsとworld.jsは初版の本文・空間、game.jsはゲーム用の関係、solutions.jsは採点用正解です。第2版の正本はcase-text-v2.jsとworld-text-v2.js。editions.jsが版のデータを組み立て、edition-storage.jsが版選択と個別保存を扱います。engine.jsが進行を管理し、scene.jsがPhaserで地点と地図を描き、main.jsがコマンド・手帳・リポートを扱います。
+src/data/case-text.jsとworld.jsは初版の本文・空間、game.jsはゲーム用の関係、solutions.jsは採点用正解です。第2版の正本はcase-text-v2.jsとworld-text-v2.js、第3版はcase-text-v3.jsとworld-text-v3.jsです。edition-v3.jsが第3版の管理番号を割り当てます。editions.jsが版のデータを組み立て、edition-storage.jsが版選択と個別保存を扱います。engine.jsが進行を管理し、scene.jsがPhaserで地点と地図を描き、main.jsがコマンド・手帳・リポートを扱います。
 
 npm run docsは実装データから資料を更新します。node scripts/create-scenes.jsは地点画を再生成するので、手描きで差し替えた画像を保持したい場合は実行しないでください。

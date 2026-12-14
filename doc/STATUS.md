@@ -1,5 +1,9 @@
 # 実装状況と引継ぎ
 
+## 2026-12-15　第3版
+
+初期設定を第3版に変更しました。導入とゲーム中の設定から3つの版を選べます。初版と第2版のセーブ先はそのままです。新版は全40事件と41地点、導入と結末を改稿し、管理番号を出席番号から分離しました。[改稿と検証の詳細](scenario/EDITION_3.md)に推理の材料と検査の範囲を記載しています。
+
 ## 2026-10-26：第2版
 
 GAMEBOOKの設計モデルv1.2bを用いた第2版を追加しました。初版の正本と生成資料を残し、全40事件の再現160行・証拠123件・証言117件、41地点、導入・結末を改稿しています。事件の真相・ID・条件・採点・画像・音は共通です。[参照モデルと40事件の本文レビュー](scenario/EDITION_2.md)を参照してください。
@@ -44,6 +48,6 @@ npm testでデータ参照、グラフの接続、証拠だけによる全地点
 
 ## 次の編集者へ
 
-初版の本文はsrc/data/case-text.jsとworld.jsに保持してください。第2版の本文はcase-text-v2.jsとworld-text-v2.js、版の構成はeditions.js、版別の保存はedition-storage.jsを更新します。追加資料と人型はgame.js、地点と解放条件はworld.jsです。共通部分を変えると初版にも影響するため注意してください。npm run docsで両版の本文・ノード資料を再生成し、npm testとnpm run test:browserを実行してください。
+初版の本文はsrc/data/case-text.jsとworld.jsに保持してください。第2版の本文はcase-text-v2.jsとworld-text-v2.js、第3版の本文はcase-text-v3.jsとworld-text-v3.js、管理番号はedition-v3.js、版の構成はeditions.js、版別の保存はedition-storage.jsを更新します。追加資料と人型はgame.js、地点と解放条件はworld.jsです。共通部分を変えると初版にも影響するため注意してください。npm run docsで全版の本文・ノード資料を再生成し、npm testとnpm run test:browserを実行してください。
 
 人型を増やすときはcaseIdを再利用し、新しい死者を誤って増やさないでください。文面に嘘を入れる場合はtestimonyへ分類し、evidenceに作者の誤認を埋め込まないでください。第一発見者と単なる先行視認者、発言時刻と主張された時刻を混同しないでください。

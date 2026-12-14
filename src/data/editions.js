@@ -1,8 +1,9 @@
 import { gameData as original, caseId, intro, ending } from './game.js';
 import { caseTextV2 } from './case-text-v2.js';
 import { descriptionsV2, introV2, endingV2, sharedTextV2 } from './world-text-v2.js';
+import { makeThirdEdition } from './edition-v3.js';
 
-export const DEFAULT_EDITION = 2;
+export const DEFAULT_EDITION = 3;
 const firstEdition = { ...original, edition: 1, intro, ending };
 const secondEdition = structuredClone(firstEdition);
 secondEdition.edition = 2;
@@ -39,7 +40,7 @@ export const editions = {
   1: { id: 1, label: '初版', saveKey: 'mbr-investigation-v1', data: firstEdition },
   2: {
     id: 2,
-    label: '第2版（最新）',
+    label: '第2版',
     saveKey: 'mbr-investigation-v2',
     data: secondEdition,
     model: {
@@ -48,6 +49,12 @@ export const editions = {
       commit: '89514cbb7a76b208cfaa6c767755839def206aa4',
       path: 'doc/SCENARIO_MODEL_V1_2B.md',
     },
+  },
+  3: {
+    id: 3,
+    label: '第3版（最新）',
+    saveKey: 'mbr-investigation-v3',
+    data: makeThirdEdition(firstEdition),
   },
 };
 export const defaultGameData = editions[DEFAULT_EDITION].data;

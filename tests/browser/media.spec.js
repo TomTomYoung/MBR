@@ -88,7 +88,7 @@ test('additional cues load, projector stops on line advance, and terminal cues w
   engine.state.started = true;
   engine.travel('observatory', { jump: true });
   await page.addInitScript((save) => {
-    localStorage.setItem('mbr-investigation-v2', save);
+    localStorage.setItem('mbr-investigation-v3', save);
     const OriginalAudio = window.Audio;
     window.__media = [];
     window.Audio = function (...args) {
