@@ -5,6 +5,9 @@ const images = import.meta.glob('../assets/scenes/*.{png,svg}', {
   import: 'default',
   eager: true,
 });
+export function sceneImage(id) {
+  return images[`../assets/scenes/${id}.png`] || images[`../assets/scenes/${id}.svg`];
+}
 export class ArchiveScene extends Phaser.Scene {
   constructor(onReady, onMarker, onTravel) {
     super('Archive');
@@ -25,18 +28,18 @@ export class ArchiveScene extends Phaser.Scene {
     this.layer = this.add.container();
     this.onReady(this);
   }
-  show(state, mode = 'explore') {
+  show(state, mode = 'explore', options) {
     if (!this.layer) return;
     this.layer.removeAll(true);
     if (mode === 'map') {
-      this.drawMap(state);
+      this.drawMap(state, options);
       return;
     }
     this.layer.add(this.add.image(640, 360, state.node).setDisplaySize(1280, 720));
     const list = markers.filter((m) => m.node === state.node);
     list.forEach((m, i) => {
-      const x = 1280 * (0.28 + i * 0.23),
-        y = 625 + (i % 2) * 15;
+      const x = 1280 * (0.3 + i * 0.23),
+        y = 561 + (i % 2) * 15;
       const g = this.add.graphics({ x, y });
       g.lineStyle(9, 0x111111, 0.65);
       this.outline(g, m.part);
@@ -46,17 +49,25 @@ export class ArchiveScene extends Phaser.Scene {
       this.layer.add(g);
       const seen = state.seenMarkers.includes(m.id),
         complete = state.confirmed.includes(m.caseId);
+      const offset = list.length === 1 ? 154 : 0;
+      if (offset) {
+        const leader = this.add.graphics();
+        leader.lineStyle(2, 0x171717);
+        leader.lineBetween(x + 56, y + 21, x + 86, y + 61);
+        leader.lineBetween(x + 86, y + 61, x + 143, y + 61);
+        this.layer.add(leader);
+      }
       const label = this.add
-        .text(x, y + 50, complete ? '確定済' : seen ? '再現する' : '人型を調べる', {
+        .text(x + offset, y + 61, complete ? '確定済' : seen ? '発見を再現' : '人型を調べる', {
           fontFamily: 'Noto Sans JP, sans-serif',
-          fontSize: '17px',
+          fontSize: '19px',
           color: '#fff',
           backgroundColor: '#111111',
           padding: { x: 9, y: 4 },
         })
         .setOrigin(0.5);
       const zone = this.add
-        .zone(x, y, 185, 150)
+        .zone(x + offset / 2, y + 19, 201 + offset, 165)
         .setInteractive({ useHandCursor: true })
         .on('pointerdown', () => this.onMarker(m.id));
       zone
@@ -102,79 +113,72 @@ export class ArchiveScene extends Phaser.Scene {
       g.strokePath();
     }
   }
-  drawMap(state) {
+  drawMap(state, { allRoutes, visible, filtered }) {
     const g = this.add.graphics();
     this.layer.add(g);
-    g.fillStyle(0x151515);
+    g.fillStyle(0x171a1b);
     g.fillRect(0, 0, 1280, 720);
-    for (let x = 35; x < 1280; x += 28) {
-      g.lineStyle(1, 0x242424);
-      g.lineBetween(x, 0, x, 720);
-    }
-    for (let y = 20; y < 720; y += 28) g.lineBetween(0, y, 1280, y);
-    const lookup = new Map(nodes.map((n) => [n.id, n]));
+    g.lineStyle(1, 0x282b2c);
+    for (let x = 0; x < 1280; x += 25) g.lineBetween(x, 0, x, 720);
+    for (let y = 0; y < 720; y += 25) g.lineBetween(0, y, 1280, y);
+
+    // Keep every place in the same slot, even when most are still locked.
+    const lookup = new Map(
+      nodes.map((n) => [n.id, { ...n, x: 80 + (n.x - 80) * 1.12, y: 74 + (n.y - 100) * 1.2 }]),
+    );
+    const matches = new Set(visible.map((n) => n.id));
+    const here = lookup.get(state.node);
     for (const [a, b] of edges) {
-      const n = lookup.get(a),
-        m = lookup.get(b),
-        open = state.unlocked.includes(a) && state.unlocked.includes(b);
-      g.lineStyle(open ? 3 : 1, open ? 0xaaaaaa : 0x363636);
-      g.lineBetween(n.x, n.y, m.x, m.y);
+      const adjacent = a === state.node || b === state.node;
+      if (!allRoutes && !adjacent) continue;
+      if (!state.unlocked.includes(a) || !state.unlocked.includes(b)) continue;
+      if (filtered && ![a, b].every((id) => id === state.node || matches.has(id))) continue;
+      const from = lookup.get(a),
+        to = lookup.get(b);
+      g.lineStyle(adjacent ? 4 : 2, adjacent ? 0xf5f4f0 : 0x969c9d);
+      g.lineBetween(from.x, from.y, to.x, to.y);
     }
-    this.layer.add(
-      this.add.text(25, 24, '白鐘学園 ／ 残された場所', {
-        fontFamily: 'Noto Serif JP, serif',
-        fontSize: '23px',
-        color: '#eee',
-      }),
-    );
-    this.layer.add(
-      this.add
-        .text(1250, 27, `解放 ${state.unlocked.length} / ${nodes.length}`, {
-          fontFamily: 'Noto Sans JP, sans-serif',
-          fontSize: '17px',
-          color: '#bbb',
-        })
-        .setOrigin(1, 0),
-    );
-    for (const n of nodes) {
-      const unlocked = state.unlocked.includes(n.id),
-        current = n.id === state.node;
-      const box = this.add
-        .rectangle(n.x, n.y, 127, 52, current ? 0xe6e6e2 : unlocked ? 0x252525 : 0x171717)
-        .setStrokeStyle(current ? 3 : 1, unlocked ? 0xbdbdb8 : 0x454545);
-      const text = this.add
-        .text(n.x, n.y - 4, unlocked ? n.name : '未解放', {
-          fontFamily: 'Noto Sans JP, sans-serif',
-          fontSize: n.name.length > 7 ? '13px' : '16px',
-          color: current ? '#111' : unlocked ? '#eee' : '#666',
-        })
-        .setOrigin(0.5);
-      const sub = this.add
-        .text(
-          n.x,
-          n.y + 17,
-          current ? '現在地' : unlocked ? (state.visited.includes(n.id) ? '訪問済' : '未訪問') : '',
-          {
-            fontFamily: 'Noto Sans JP, sans-serif',
-            fontSize: '10px',
-            color: current ? '#444' : '#aaa',
-          },
-        )
-        .setOrigin(0.5);
-      if (unlocked) {
-        box.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.onTravel(n.id));
-        box
-          .on('pointerover', () => box.setStrokeStyle(3, 0xffffff))
-          .on('pointerout', () => box.setStrokeStyle(current ? 3 : 1, 0xbdbdb8));
+    for (const n of lookup.values()) {
+      const current = n.id === state.node;
+      const available = matches.has(n.id);
+      const adjacent = available && here.exits.includes(n.id);
+      const unvisited = available && !state.visited.includes(n.id);
+      const stroke = adjacent || current ? 0xf5f4f0 : available ? 0x71787a : 0x353939;
+      const box = this.add.rectangle(
+        n.x,
+        n.y,
+        140,
+        60,
+        current ? 0xf5f4f0 : available ? 0x242728 : 0x191c1d,
+      );
+      const restore = () => box.setStrokeStyle(current || adjacent ? 3 : 1, stroke);
+      restore();
+      this.layer.add(box);
+      if (current) {
+        g.lineStyle(1, 0xf5f4f0);
+        g.strokeRect(n.x - 76, n.y - 36, 152, 72);
       }
-      this.layer.add([box, text, sub]);
+      if (!available && !current) continue;
+      if (unvisited) {
+        const corner = this.add
+          .triangle(n.x - 70, n.y - 30, 0, 0, 16, 0, 0, 16, 0xf5f4f0)
+          .setOrigin(0);
+        this.layer.add(corner);
+      }
+      const text = this.add
+        .text(n.x, n.y, n.name, {
+          fontFamily: 'Noto Sans JP, sans-serif',
+          fontSize: Math.min(21, Math.floor(131 / n.name.length)) + 'px',
+          color: current ? '#111' : adjacent || unvisited ? '#fff' : '#c2c6c6',
+        })
+        .setOrigin(0.5);
+      this.layer.add(text);
+      if (available)
+        box
+          .setInteractive({ useHandCursor: true })
+          .on('pointerdown', () => this.onTravel(n.id))
+          .on('pointerover', () => box.setStrokeStyle(4, 0xffffff))
+          .on('pointerout', restore);
     }
-    this.layer.add(
-      this.add.text(25, 675, '白い線：解放された接続　／　場所を選んで移動', {
-        fontFamily: 'Noto Sans JP, sans-serif',
-        fontSize: '16px',
-        color: '#aaa',
-      }),
-    );
   }
 }
