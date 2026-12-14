@@ -454,7 +454,7 @@ select {
   flex-wrap: wrap;
   align-items: center;
   position: sticky;
-  top: 101px;
+  top: var(--heading-height, 101px);
   z-index: 1;
   background: #171717;
   padding: 10px 0;
@@ -783,7 +783,7 @@ select {
     min-width: 135px;
   }
   .report-actions {
-    top: 88px;
+    top: var(--heading-height, 88px);
   }
   .report-card {
     padding: 16px;
@@ -810,4 +810,107 @@ select {
     transition: none !important;
     animation: none !important;
   }
+}
+
+.journal-search,
+.journal-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.journal-search input {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+}
+.journal-filters {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1.5fr 1.25fr;
+  margin: 12px 0;
+}
+.journal-filters label,
+.journal-filters select {
+  min-width: 0;
+  max-width: none;
+}
+.journal-tools {
+  position: sticky;
+  top: var(--heading-height, 98px);
+  background: #171717;
+  padding: 8px 0;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #555;
+  flex-wrap: wrap;
+  z-index: 1;
+}
+.journal-tools button,
+.journal-search button,
+[data-pin] {
+  font-size: 13px;
+  min-height: 40px;
+}
+.journal-count {
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+}
+.journal-tools button[aria-pressed='true'],
+[data-pin][aria-pressed='true'] {
+  color: #111;
+  background: #ddd;
+}
+.record-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.record-card:has([aria-pressed='true']) {
+  border-color: #ccc;
+}
+.record-card .source {
+  font-size: 12px;
+  color: #bbb;
+}
+[data-pin] {
+  margin-top: 12px;
+}
+.report-references {
+  margin: 0 0 18px;
+}
+.report-references summary {
+  cursor: pointer;
+  padding: 12px 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.report-references ~ .report-grid:has(> .report-card:only-child) {
+  grid-template-columns: 1fr;
+}
+@media (max-width: 760px) {
+  .journal-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .journal-tools {
+    top: var(--heading-height, 83px);
+    gap: 6px;
+  }
+  .journal-tools button,
+  .journal-search button {
+    font-size: 12px;
+    padding: 7px;
+  }
+  .journal-count {
+    font-size: 12px;
+  }
+  .journal-search input {
+    font-size: 14px;
+    padding: 9px 8px;
+  }
+}
+@media (max-height: 520px) {
+  .journal-tools {
+    position: static;
+  }
+}
+.journal-search[hidden],
+.journal-filters[hidden] {
+  display: none;
 }

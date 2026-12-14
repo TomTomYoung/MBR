@@ -287,6 +287,13 @@ replay.addEventListener('cancel', () => {
   sound('replay-exit');
   syncAudio();
 });
+// The sticky toolbar must follow the actual heading, including wrapped
+// Japanese titles, web fonts loaded after opening and changes of orientation.
+const bookHead = book.querySelector('.book-head');
+new ResizeObserver(() => {
+  book.style.setProperty('--heading-height', `${bookHead.offsetHeight}px`);
+}).observe(bookHead);
+
 function openBook(title, kicker = 'INVESTIGATION ARCHIVE') {
   $('book-title').textContent = title;
   $('book-kicker').textContent = kicker;
@@ -319,17 +326,95 @@ function selectField(text, values, value, onChange) {
   l.append(select);
   return l;
 }
-function showJournal(filters = { kind: '', caseId: '', speaker: '', order: 'case' }) {
-  const root = openBook('証拠と証言');
-  root.append(
+// Filters and the two reference cards belong to this investigation only.
+// Switching editions, importing or starting over must not expose another save.
+const desks = new WeakMap();
+function journalDesk() {
+  if (!desks.has(engine.state)) desks.set(engine.state, { pins: [], filters: {} });
+  return desks.get(engine.state);
+}
+function visibleRecord(r) {
+  const related = r.cases.filter((id) => engine.state.found.includes(id));
+  const title =
+    r.kind === 'testimony' ? `${name(r.speaker)}　${r.spokenAt || '時刻不明'}` : r.title;
+  const source = [
+    engine.nodes.get(r.node).name,
+    r.source || '現場の調査',
+    ...related.map(label),
+  ].join(' ／ ');
+  return { id: r.id, kind: r.kind, title, source, text: r.text };
+}
+function recordCard(record) {
+  const card = el('article', null, 'record-card');
+  card.append(
     el(
-      'p',
-      '証拠は実際に残った事実。証言は、その人が述べた言葉。発言時刻は、話題にした出来事の時刻とは限らない。',
-      'section-note',
+      'span',
+      record.kind === 'evidence' ? '証拠 / FACT' : '証言 / STATEMENT',
+      `record-type ${record.kind}`,
     ),
+    el('h3', record.title),
+    el('p', record.text),
+    el('p', record.source, 'source'),
   );
-  const controls = el('div', null, 'filters');
-  const refresh = (key, value) => showJournal({ ...filters, [key]: value });
+  return card;
+}
+function references() {
+  const acquired = new Map(engine.getRecords().map((r) => [r.id, r]));
+  return journalDesk()
+    .pins.filter((id) => acquired.has(id))
+    .map((id) => visibleRecord(acquired.get(id)));
+}
+function showJournal(initial, returnCase = '') {
+  const desk = journalDesk();
+  if (initial) desk.filters = { ...initial };
+  const filters = desk.filters;
+  const root = openBook('証拠と証言');
+  const search = el('input');
+  search.type = 'search';
+  search.placeholder = '本文・氏名・時刻・場所を検索';
+  search.setAttribute('aria-label', '取得済みの記録を検索');
+  search.value = filters.query || '';
+  const controls = el('div', null, 'filters journal-filters');
+  const searchBar = el('div', null, 'journal-search');
+  const clear = button('条件を解除', () => {
+    showJournal({}, returnCase);
+    root.querySelector('input').focus();
+  });
+  searchBar.append(search, clear);
+  const stats = el('p', null, 'journal-count');
+  stats.setAttribute('role', 'status');
+  const grid = el('div', null, 'archive-cards');
+  const tools = el('div', null, 'journal-tools');
+  let comparing = false;
+  const compare = button('', () => {
+    comparing = !comparing;
+    renderList();
+    book.scrollTop = 0;
+  });
+  const top = button('検索へ ↑', () => {
+    book.scrollTop = 0;
+    search.focus({ preventScroll: true });
+  });
+  tools.append(stats, top, compare);
+  if (returnCase) {
+    const back = button('リポートに戻る', () => {
+      showReports(returnCase);
+      book.scrollTop = 0;
+      root.querySelector('.report-card h3').focus({ preventScroll: true });
+    });
+    tools.append(back);
+  }
+  const note = el(
+    'p',
+    '調べた記録を2件まで選び、事件をまたいで比較できます。発言時刻と、話している出来事の時刻は異なる場合があります。',
+    'section-note',
+  );
+  root.append(searchBar, controls, note, tools, grid);
+  function refine(key, value) {
+    filters[key] = value;
+    renderList();
+  }
+  search.addEventListener('input', () => refine('query', search.value));
   controls.append(
     selectField(
       '種類',
@@ -339,80 +424,98 @@ function showJournal(filters = { kind: '', caseId: '', speaker: '', order: 'case
         ['testimony', '証言'],
       ],
       filters.kind,
-      (v) => refresh('kind', v),
+      (v) => refine('kind', v),
     ),
     selectField(
       '事件',
       [['', 'すべての事件'], ...engine.state.found.map((id) => [id, label(id)])],
       filters.caseId,
-      (v) => refresh('caseId', v),
+      (v) => refine('caseId', v),
     ),
     selectField(
-      '人物別・発言時刻順',
+      '発言者',
       [['', 'すべての人物'], ...people.map((p) => [p.id, p.name])],
       filters.speaker,
-      (v) => refresh('speaker', v),
+      (v) => refine('speaker', v),
     ),
-  );
-  controls.append(
     selectField(
       '表示順',
       [
         ['case', '事件ごと'],
         ['person', '人物・発言時刻順'],
+        ['time', '発言時刻順'],
       ],
       filters.order || 'case',
-      (v) => refresh('order', v),
+      (v) => refine('order', v),
     ),
   );
-  root.append(controls);
-  const list = engine.getRecords({
-      kind: filters.kind || null,
-      caseId: filters.caseId || null,
-      speaker: filters.speaker || null,
-    }),
-    grid = el('div', null, 'archive-cards');
-  if (!filters.speaker) {
-    if (filters.order === 'person')
-      list.sort(
-        (a, b) =>
-          (a.speaker || 'zzz').localeCompare(b.speaker || 'zzz') ||
-          (a.spokenAt || '99:99').localeCompare(b.spokenAt || '99:99'),
-      );
-    else
-      list.sort(
-        (a, b) =>
-          (a.cases.find((id) => engine.state.found.includes(id)) || '').localeCompare(
-            b.cases.find((id) => engine.state.found.includes(id)) || '',
-          ) ||
-          a.kind.localeCompare(b.kind) ||
-          (a.spokenAt || '99:99').localeCompare(b.spokenAt || '99:99'),
-      );
+  const normalize = (text) => text.normalize('NFKC').toLowerCase().replace(/\s/g, '');
+  function filteredRecords() {
+    const terms = (filters.query || '').trim().split(/\s+/).map(normalize);
+    const list = engine.getRecords(filters);
+    if (!filters.speaker && filters.order !== 'time') {
+      // getRecords is already ordered by speaking time, preserved by stable sort.
+      const found = (r) => r.cases.find((id) => engine.state.found.includes(id)) || '';
+      if (filters.order === 'person') {
+        list.sort((a, b) => (a.speaker || 'zzz').localeCompare(b.speaker || 'zzz'));
+      } else {
+        list.sort((a, b) => found(a).localeCompare(found(b)) || a.kind.localeCompare(b.kind));
+      }
+    }
+    return list.map(visibleRecord).filter((record) => {
+      const fields = [record.title, record.text, record.source].map(normalize);
+      return terms.every((term) => fields.some((value) => value.includes(term)));
+    });
   }
-  if (!list.length) root.append(el('p', 'この条件に該当する記録は、まだ取得していない。', 'empty'));
-  for (const r of list) {
-    const related = r.cases.filter((id) => engine.state.found.includes(id));
-    const card = el('article', null, 'record-card');
-    card.append(
-      el(
-        'span',
-        r.kind === 'evidence' ? '証拠 / FACT' : '証言 / STATEMENT',
-        `record-type ${r.kind}`,
-      ),
-      el(
-        'h3',
-        r.kind === 'testimony' ? `${name(r.speaker)}　${r.spokenAt || '時刻不明'}` : r.title,
-      ),
-      el('p', r.text),
-      el(
-        'p',
-        `${engine.nodes.get(r.node).name} ／ ${r.source || '現場の調査'}${related.length ? ' ／ ' + related.map(label).join('・') : ''}`,
-        'source',
-      ),
-    );
-    grid.append(card);
+  function syncPins() {
+    compare.disabled = !desk.pins.length;
+    compare.textContent = comparing ? '一覧に戻る' : `比較 ${desk.pins.length}/2`;
+    compare.setAttribute('aria-pressed', String(comparing));
+    for (const control of grid.querySelectorAll('[data-pin]')) {
+      const pinned = desk.pins.includes(control.dataset.pin);
+      control.textContent = pinned ? '比較から外す' : '比較に追加';
+      control.setAttribute('aria-pressed', String(pinned));
+      control.disabled = !pinned && desk.pins.length >= 2;
+    }
   }
-  root.append(grid);
+  function renderList() {
+    searchBar.hidden = controls.hidden = top.hidden = comparing;
+    note.hidden = comparing;
+    grid.replaceChildren();
+    const list = comparing ? references() : filteredRecords();
+    stats.textContent = comparing
+      ? `比較中 ${list.length}件`
+      : `${list.length} / ${engine.state.records.length}件`;
+    if (!list.length)
+      grid.append(
+        el(
+          'p',
+          engine.state.records.length
+            ? '該当する記録がありません。検索条件を変えてください。'
+            : 'まだ記録がありません。正門の調査資料を調べてください。',
+          'empty',
+        ),
+      );
+    for (const record of list) {
+      const card = recordCard(record);
+      const toggle = button('', () => {
+        const index = desk.pins.indexOf(record.id);
+        if (index !== -1) desk.pins.splice(index, 1);
+        else if (desk.pins.length < 2) desk.pins.push(record.id);
+        if (comparing) {
+          comparing = Boolean(desk.pins.length);
+          renderList();
+          (comparing ? compare : search).focus();
+        } else syncPins();
+      });
+      toggle.dataset.pin = record.id;
+      card.append(toggle);
+      grid.append(card);
+    }
+    syncPins();
+  }
+  renderList();
+  book.scrollTop = 0;
 }
 function showReports(onlyId = '') {
   const root = openBook('死亡リポート', 'REPORT / FOUR FIELDS, THREE RECORDS');
@@ -432,6 +535,15 @@ function showReports(onlyId = '') {
     button(onlyId ? '全事件を表示' : '未確定だけ表示', () => showReports(onlyId ? '' : 'pending')),
     result,
   );
+  const pinned = references();
+  if (pinned.length) {
+    const details = el('details', null, 'report-references');
+    details.open = Boolean(onlyId && onlyId !== 'pending');
+    const grid = el('div', null, 'archive-cards');
+    grid.append(...pinned.map(recordCard));
+    details.append(el('summary', `比較に選んだ記録（${pinned.length}件）`), grid);
+    root.append(details);
+  }
   root.append(actions);
   if (engine.state.confirmed.length === 40) {
     const banner = el('div', null, 'end-banner');
@@ -456,6 +568,7 @@ function showReports(onlyId = '') {
       el('span', `記録 ${id.slice(-2)} ／ ${engine.nodes.get(c.node).name}`, 'eyebrow'),
       el('h3', c.label),
     );
+    card.querySelector('h3').tabIndex = -1;
     const fields = el('div', null, 'fields');
     const types = [
       ['victim', '被害者', people.map((p) => [p.id, p.name])],
@@ -481,11 +594,7 @@ function showReports(onlyId = '') {
     }
     card.append(
       fields,
-      button(
-        'この事件の証拠・証言',
-        () => showJournal({ kind: '', caseId: id, speaker: '' }),
-        'crosslink',
-      ),
+      button('この事件の証拠・証言', () => showJournal({ caseId: id }, id), 'crosslink'),
     );
     grid.append(card);
   }
