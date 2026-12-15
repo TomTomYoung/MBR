@@ -248,12 +248,23 @@ h1 span {
   font-size: 11px;
 }
 .scene-panel {
+  --message-size: clamp(17px, 1.5vw, 22px);
+  --message-line: calc(1.8 * var(--message-size));
+  --message-height: calc(4 * var(--message-line));
+  /* Leave room for the masthead, gaps, message header and footer. */
+  --scene-reserve: calc(172px + var(--message-height));
   grid-area: scene;
   min-width: 0;
 }
+.mode-map .scene-panel {
+  --scene-reserve: 246px;
+}
+.picture,
+.message-box {
+  max-width: max(540px, calc((100dvh - var(--scene-reserve)) * 16 / 9));
+}
 .picture {
   position: relative;
-  max-width: max(540px, calc((100dvh - 246px) * 16 / 9));
   margin: auto;
 }
 #stage {
@@ -287,7 +298,6 @@ h1 span {
   margin: 20px auto 0;
   border-left: 2px solid;
   padding: 0 0 0 19px;
-  max-width: max(540px, calc((100dvh - 246px) * 16 / 9));
 }
 .message-head {
   height: 29px;
@@ -323,10 +333,10 @@ h1 span {
   width: 34px;
 }
 #message {
-  font: clamp(17px, 1.5vw, 22px) / 1.8 var(--serif);
+  font: var(--message-size) / var(--message-line) var(--serif);
   letter-spacing: 0.06em;
   white-space: pre-line;
-  height: 3.6em;
+  height: var(--message-height);
   overflow: auto;
   scrollbar-width: thin;
   scrollbar-color: #777 transparent;
@@ -1286,6 +1296,9 @@ dialog::backdrop {
   .place-index {
     display: none;
   }
+  .scene-panel {
+    --message-size: 16px;
+  }
   .picture {
     margin: 0 calc(-1 * var(--gutter));
     max-width: none;
@@ -1297,9 +1310,7 @@ dialog::backdrop {
     max-width: none;
   }
   #message {
-    font-size: 16px;
     letter-spacing: 0.03em;
-    height: 5.4em;
   }
   .message-head {
     margin-bottom: 4px;

@@ -20,7 +20,33 @@ async function open(page, e, width = 1366, height = 768) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-test('laptop field, zoom, message pagination and history stay in the selected edition', async ({
+test('the four-line field fits the infirmary clue and new locations on desktop', async ({
+  page,
+}) => {
+  await open(page, atInfirmary());
+  await page.getByRole('button', { name: /天井蓋の白粉/ }).click();
+  const message = page.locator('#message');
+  await expect(message).toContainText('輪郭が現れた場所：講堂、天井点検路');
+  for (const [width, height] of [
+    [1366, 768],
+    [1724, 908],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator('#paging')).toBeHidden();
+    const rows = await message.evaluate(
+      (el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
+    );
+    expect(rows).toBeCloseTo(4, 2);
+    expect(await message.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(
+      1,
+    );
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(
+      height,
+    );
+  }
+});
+
+test('zoom, mobile message pagination and history stay in the selected edition', async ({
   page,
 }) => {
   await open(page, atInfirmary());
@@ -32,13 +58,15 @@ test('laptop field, zoom, message pagination and history stay in the selected ed
   await expect(page.locator('#zoom')).toBeHidden();
   expect(await stored()).toBe(before);
   await page.getByRole('button', { name: /天井蓋の白粉/ }).click();
+  await page.setViewportSize({ width: 320, height: 700 });
+  await expect(page.locator('#page-count')).toHaveText('1 / 2');
   await expect(page.locator('#next-page')).toBeEnabled();
   await page.locator('#next-page').click();
   await expect(page.locator('#next-page')).toBeDisabled();
   expect(await page.locator('#message').evaluate((el) => el.scrollTop > 0)).toBe(true);
   await page.locator('#prev-page').click();
   expect(await page.locator('#message').evaluate((el) => el.scrollTop)).toBe(0);
-  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(768);
+  await page.setViewportSize({ width: 1366, height: 768 });
   await page.locator('#history').click();
   await expect(page.locator('.history')).toContainText('粉の上に片方だけ');
   await page.locator('#close-book').click();
