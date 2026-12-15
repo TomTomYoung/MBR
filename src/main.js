@@ -4,6 +4,7 @@ import '@fontsource/noto-sans-jp/400.css';
 import './style.css';
 import { EditionStorage, investigationFromSave } from './edition-storage.js';
 import { DEFAULT_EDITION, editions } from './data/editions.js';
+import { itemOptions, itemText } from './item-names.js';
 import { icon } from './icons.js';
 import { mapControls, showHistory, showText } from './field.js';
 import { ArchiveScene, sceneImage } from './scene.js';
@@ -234,7 +235,7 @@ function renderCommands(n) {
           const result = engine.collect(r.id);
           sound(got ? 'ui-confirm' : 'evidence-record');
           save();
-          render(r.text + unlockedMessage(result.unlocked), r.title);
+          render(itemText(r.text) + unlockedMessage(result.unlocked), r.title);
           if (result.unlocked.length) toast(result.unlocked.length + ' 地点の輪郭が現れた。');
         }),
       got ? 'clue obtained' : 'clue',
@@ -311,7 +312,7 @@ function showReplayLine() {
     ? '発言時刻　' + (c.discoveryAt || '不明')
     : '客観描写';
   $('previous-line').disabled = activeReplay.line === 0;
-  $('replay-text').textContent = l.text;
+  $('replay-text').textContent = itemText(l.text);
   replay.querySelector('.replay-line').scrollTop = 0;
   $('replay-page').textContent = `${activeReplay.line + 1} / ${c.lines.length}`;
   $('next-line').textContent =
@@ -422,7 +423,7 @@ function visibleRecord(r) {
     r.source || '現場の調査',
     ...related.map(label).filter((title) => !r.source?.includes(title)),
   ].join(' ／ ');
-  return { id: r.id, kind: r.kind, title, source, text: r.text };
+  return { id: r.id, kind: r.kind, title, source, text: itemText(r.text) };
 }
 function recordCard(record) {
   const card = el('article', null, 'record-card');
@@ -731,7 +732,7 @@ function showReports(onlyId = '', fresh = []) {
     const types = [
       ['victim', '被害者', people.map((p) => [p.id, p.name])],
       ['cause', '死因', causes.map((x) => [x, x])],
-      ['weapon', '凶器・設備', engine.data.weapons.map((w) => [w.id, w.name])],
+      ['weapon', '凶器・設備', itemOptions],
       ['killer', '加害者', [...people.map((p) => [p.id, p.name]), ['none', 'なし（事故）']]],
     ];
     for (const [key, title, values] of types) {
@@ -844,10 +845,7 @@ function showSettings() {
     ],
     [
       'リポート',
-      (engine.data.edition === 3
-        ? '第3版の管理番号は名簿の順番とは無関係。同じ番号の品は、持ち主が替わっても同じ個体だ。'
-        : '凶器はW番号などの個体まで選ぶ。') +
-        '事故の加害者と凶器には「なし」を選ぶ。三件そろうまでは部分的な正誤は示されない。未確定の間は何度でも書き直せる。',
+      '同じ種類の品は印で見分ける。持ち主が替わっても、品に付いた印は変わらない。事故の加害者と凶器には「なし」を選ぶ。三件そろうまでは部分的な正誤は示されない。未確定の間は何度でも書き直せる。',
     ],
   ];
   for (const [h, p] of sections) root.append(el('h3', h), el('p', p));
@@ -951,7 +949,7 @@ function showIntro() {
   root.className = 'onboarding';
   root.append(el('p', editionStorage.edition.label, 'eyebrow'));
   root.append(el('p', '四十人の最期を、記録する。', 'cover-line'));
-  for (const p of engine.data.intro) root.append(el('p', p));
+  for (const p of engine.data.intro) root.append(el('p', itemText(p)));
   if (restoreWarning) root.append(el('p', restoreWarning));
   root.append(
     button(

@@ -182,11 +182,11 @@ test('journal comparisons stay in their edition and are cleared on reset', async
   await expect(page.locator('.record-card')).toHaveCount(0);
 });
 
-test('the same item uses each edition’s number in search and saved report selections', async ({
+test('the same named item appears in clues, history, search and existing reports in all editions', async ({
   page,
 }) => {
   const saves = {};
-  for (const id of [2, 3]) {
+  for (const id of [1, 2, 3]) {
     const engine = new Investigation(editions[id].data);
     engine.state.started = true;
     engine.state.notes = 'メモ' + id;
@@ -208,19 +208,31 @@ test('the same item uses each edition’s number in search and saved report sele
   }, saves);
   await page.goto('/');
   await expect(page.locator('#edition-label')).toHaveText('第3版（最新）');
-  for (const [id, current, other] of [['3', 'W970', 'W14'], ['2', 'W14', 'W970']]) {
+  for (const id of ['3', '1', '2']) {
     await options(page);
-    if (id === '2') await page.getByLabel('プレイする版').selectOption(id);
+    if (id !== '3') await page.getByLabel('プレイする版').selectOption(id);
     await expect(page.getByLabel('調査メモ')).toHaveValue('メモ' + id);
+    await expect(page.locator('#book')).not.toContainText(/管理番号|W番号/);
+    await page.locator('#close-book').click();
+    await page.locator('[data-key="e07c"]').click();
+    await expect(page.locator('#message')).toContainText('月印の拳銃');
+    await expect(page.locator('#message')).not.toContainText(/[WG]\d+/);
+    await page.locator('#history').click();
+    await expect(page.locator('.history')).toContainText('月印の拳銃');
     await page.locator('#close-book').click();
     await page.locator('#journal-tab').click();
-    await page.getByRole('searchbox').fill(other);
-    await expect(page.locator('.record-card')).toHaveCount(0);
-    await page.getByRole('searchbox').fill(current);
-    await expect(page.locator('[data-pin="e07c"]')).toBeVisible();
+    for (const old of ['W970', 'W14']) {
+      await page.getByRole('searchbox').fill(old);
+      await expect(page.locator('.record-card')).toHaveCount(0);
+    }
+    await page.getByRole('searchbox').fill('月印の拳銃');
+    await page.locator('[data-pin="e07c"]').click();
     await page.locator('#close-book').click();
     await page.locator('#reports-tab').click();
-    await expect(page.locator('[data-field="weapon"] option:checked')).toContainText(current);
+    await expect(page.locator('[data-field="weapon"] option:checked')).toHaveText('月印の拳銃');
+    await expect(page.locator('[data-field="weapon"]')).toHaveValue('W14');
+    await expect(page.locator('#book')).not.toContainText(/[WG]\d+/);
+    await expect(page.locator('.report-references')).toContainText('月印の拳銃');
   }
   await page.reload();
   await expect(page.locator('#edition-label')).toHaveText('第2版');
