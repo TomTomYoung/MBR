@@ -9,7 +9,7 @@ export function portrait(id, full = false) {
   pic.setAttribute('aria-label', people[i].name + (full ? 'の全身' : 'の写真'));
   return pic;
 }
-export function attendance(root, ending, el, button) {
+export function attendance(root, ending, el, button, entries = morning) {
   const wrap = el('section', null, 'roll-call'),
     grid = el('div', null, 'roll-grid'),
     ticket = el('div', null, 'roll-ticket'),
@@ -28,8 +28,10 @@ export function attendance(root, ending, el, button) {
       p.role +
       '　' +
       (ending && n === 39
-        ? '「はい。……あ、私がつけるんだった。はい」　隣で、灯が笑った。'
-        : morning[n]);
+        ? entries === morning
+          ? '「はい。……あ、私がつけるんだった。はい」　隣で、灯が笑った。'
+          : '「綾、自分のとこ、空いてるよ」「あ、私がつけるんだった。……はい！」灯に続いて綾も笑った。'
+        : entries[n]);
     next.textContent = n === 39 ? '最初の席へ' : '次の席へ →';
   }
   for (const [i, p] of people.entries()) {

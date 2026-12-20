@@ -1,10 +1,11 @@
+import { makeFifthEdition } from './edition-v5.js';
 import { makeFourthEdition } from './edition-v4.js';
 import { gameData as original, caseId, intro, ending } from './game.js';
 import { caseTextV2 } from './case-text-v2.js';
 import { descriptionsV2, introV2, endingV2, sharedTextV2 } from './world-text-v2.js';
 import { makeThirdEdition } from './edition-v3.js';
 
-export const DEFAULT_EDITION = 4;
+export const DEFAULT_EDITION = 5;
 const firstEdition = { ...original, edition: 1, intro, ending };
 const secondEdition = structuredClone(firstEdition);
 secondEdition.edition = 2;
@@ -60,8 +61,14 @@ export const editions = {
 };
 editions[4] = {
   id: 4,
-  label: '第4版（最新）',
+  label: '第4版',
   saveKey: 'mbr-investigation-v4',
   data: makeFourthEdition(editions[3].data),
+};
+editions[5] = {
+  id: 5,
+  label: '第5版（最新）',
+  saveKey: 'mbr-investigation-v5',
+  data: makeFifthEdition(editions[4].data),
 };
 export const defaultGameData = editions[DEFAULT_EDITION].data;

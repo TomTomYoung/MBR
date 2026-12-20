@@ -101,7 +101,9 @@ for (const { id, data } of Object.values(editions)) {
     }
     for (const cue of Object.keys(replaySounds)) {
       const [caseId, line] = cue.split(':');
-      assert.equal(data.cases.find((c) => c.id === caseId).lines[Number(line)].speaker, null);
+      const lines = data.cases.find((c) => c.id === caseId).lines;
+      const target = id >= 5 ? lines.find((l) => l.cue === replaySounds[cue]) : lines[Number(line)];
+      assert.equal(target.speaker, null);
     }
   });
 }
@@ -145,7 +147,7 @@ test('legacy exports route to edition 1; a mismatched or unknown edition never l
   const before = latest.exportSave();
   assert.throws(() => latest.loadSave(legacySave()), /別の版/);
   assert.equal(latest.exportSave(), before);
-  for (const edition of [0, 5, null, '2', {}, '__proto__']) {
+  for (const edition of [0, 6, null, '2', {}, '__proto__']) {
     assert.throws(() => investigationFromSave(JSON.stringify({ ...latest.state, edition })));
   }
 });

@@ -1,5 +1,13 @@
+import { editions } from '../../src/data/editions.js';
 import { test, expect } from '@playwright/test';
 import { Investigation } from '../../src/engine.js';
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('mbr-preferred-edition'))
+      localStorage.setItem('mbr-preferred-edition', '4');
+  });
+});
 
 test('the fourth edition links sources to hypotheses and keeps its notebook across reloads', async ({
   page,
@@ -7,7 +15,7 @@ test('the fourth edition links sources to hypotheses and keeps its notebook acro
   test.setTimeout(120000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  const e = new Investigation();
+  const e = new Investigation(editions[4].data);
   for (let step = 0; step < 20; step++) {
     const count = e.state.records.length;
     for (const node of [...e.state.unlocked]) {

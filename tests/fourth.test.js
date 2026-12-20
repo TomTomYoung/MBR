@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Investigation } from '../src/engine.js';
-import { defaultGameData as data, editions } from '../src/data/editions.js';
+import { editions } from '../src/data/editions.js';
 import { solutions } from '../src/data/solutions.js';
 import { morning } from '../src/data/roll.js';
 import { studies, readyStudies } from '../src/studies.js';
 import { placements } from '../src/placements.js';
 import { itemText } from '../src/item-names.js';
+
+const data = editions[4].data;
 
 test('v3 is frozen and the fourth edition still uses the same 40 incident identities', () => {
   assert.equal(
@@ -105,7 +107,7 @@ test('all 43 scene outlines and labels are within the stage and separately selec
   }
 });
 test('board import checks references atomically and survives export and reset', () => {
-  const e = new Investigation();
+  const e = new Investigation(data);
   e.collect('arrival');
   e.travel('infirmary', { jump: true });
   const c = e.discover(data.markers.find((m) => m.node === 'infirmary').id);

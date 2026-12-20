@@ -41,7 +41,7 @@ export class ArchiveScene extends Phaser.Scene {
     const list = markers.filter((m) => m.node === state.node);
     list.forEach((m, i) => {
       const [x, y, angle] =
-        state.edition === 4
+        state.edition >= 4
           ? placements[m.node][i]
           : [1280 * (0.3 + i * 0.23), 561 + (i % 2) * 15, -0.08];
       const g = this.add.graphics({ x, y });

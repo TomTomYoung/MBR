@@ -143,7 +143,7 @@ export function makeDesk({
     txt.append(
       el('small', '出席番号 ' + id.slice(1) + '　／　' + p.role),
       el('h3', p.name),
-      el('p', morning[Number(id.slice(1)) - 1]),
+      el('p', (engine.data.morning || morning)[Number(id.slice(1)) - 1]),
     );
     bio.append(portrait(id, true), txt);
     side.append(bio, note(id, 'この人のメモ'));

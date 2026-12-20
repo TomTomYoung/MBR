@@ -1,7 +1,9 @@
 # MBR 制作資料
 
-『白鐘学園・最終出席簿』の仕様と本文です。初期選択は第4版です。確定仕様は design/SPEC.md、検証状況は STATUS.md を参照してください。
+『白鐘学園・最終出席簿』の仕様と本文です。初期選択は第5版です。確定仕様は design/SPEC.md、検証状況は STATUS.md を参照してください。
 
+- [第5版「迎えの船」の改稿と解答](scenario/EDITION_5.md)
+- [第5版・全40事件](scenario/PLAYABLE_CASES_V5.md)、[41地点](scenario/NODES_V5.md)、[序章・点呼・結末](scenario/NARRATIVE_V5.md)
 - [第4版の改稿方針と40事件の別解検討](scenario/EDITION_4.md)
 - [第4版・全40事件](scenario/PLAYABLE_CASES_V4.md)、[41地点](scenario/NODES_V4.md)、[導入・点呼・結末・観測図](scenario/NARRATIVE_V4.md)
 - [第3版の改稿方針と推理の検証](scenario/EDITION_3.md)
