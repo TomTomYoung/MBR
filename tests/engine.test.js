@@ -84,7 +84,7 @@ test('all forty cases and every record are reachable without entering any answer
   assert.equal(e.state.unlocked.length, gameData.nodes.length);
   assert.equal(e.state.found.length, 40);
   assert.equal(e.state.replayed.length, 40);
-  assert.equal(e.state.records.length, gameData.records.length);
+  assert.equal(e.state.records.length, e.data.records.length);
   assert.equal(e.state.confirmed.length, 0);
   assert.equal(Object.keys(e.state.reports).length, 0);
 });

@@ -1,3 +1,4 @@
+import { emptyBoard, readBoard } from './board.js';
 import { defaultGameData } from './data/editions.js';
 import { solutions } from './data/solutions.js';
 
@@ -16,6 +17,7 @@ export class Investigation {
   fresh() {
     return {
       version: SAVE_VERSION,
+      ...(this.data.edition === 4 ? { board: emptyBoard() } : {}),
       edition: this.data.edition ?? 1,
       node: 'gate',
       unlocked: ['gate'],
@@ -188,6 +190,12 @@ export class Investigation {
     const prev = this.state;
     try {
       this.state = { ...this.fresh(), ...s, edition, reports: {}, started: !!s.started };
+      if (edition === 4)
+        this.state.board = readBoard(
+          s.board === undefined ? emptyBoard() : s.board,
+          s,
+          this.data.people,
+        );
       for (const [id, report] of Object.entries(s.reports)) {
         if (!report || typeof report !== 'object' || Array.isArray(report))
           throw new Error('回答の形式が壊れています。');

@@ -12,7 +12,7 @@ function atInfirmary() {
 async function open(page, e, width = 1366, height = 768) {
   await page.setViewportSize({ width, height });
   await page.addInitScript(
-    (save) => localStorage.setItem('mbr-investigation-v3', save),
+    (save) => localStorage.setItem('mbr-investigation-v4', save),
     e.exportSave(),
   );
   await page.goto('/');
@@ -50,7 +50,7 @@ test('zoom, mobile message pagination and history stay in the selected edition',
   page,
 }) => {
   await open(page, atInfirmary());
-  const stored = () => page.evaluate(() => localStorage.getItem('mbr-investigation-v3'));
+  const stored = () => page.evaluate(() => localStorage.getItem('mbr-investigation-v4'));
   const before = await stored();
   await page.locator('#enlarge').click();
   await expect(page.locator('#zoom-art')).toHaveAttribute('src', /infirmary\.png/);
@@ -89,7 +89,7 @@ test('full scene replay can rewind or cancel without recording testimony', async
   await expect(page.locator('#replay-context')).toHaveText('客観描写');
   await expect(page.locator('#replay-page')).toHaveText('1 / 4');
   await page.keyboard.press('Escape');
-  const state = await page.evaluate(() => JSON.parse(localStorage.getItem('mbr-investigation-v3')));
+  const state = await page.evaluate(() => JSON.parse(localStorage.getItem('mbr-investigation-v4')));
   expect(state.records).toEqual(e.state.records);
   expect(state.replayed).toEqual([]);
 });
@@ -125,7 +125,7 @@ test('pinned evidence stays beside fields and becomes a switchable drawer on mob
   await page.getByLabel('調査メモ').fill('二つの口');
   await page.locator('.crosslink').click();
   await page.locator('[data-pin=e07b]').click();
-  await page.locator('[data-pin=t07c]').click();
+  await page.locator('[data-pin=paper]').click();
   await page.getByRole('button', { name: 'リポートに戻る' }).click();
   const cards = page.locator('.report-references .record-card');
   const fields = page.locator('.fields');

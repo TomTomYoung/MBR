@@ -31,7 +31,7 @@ test('new game: discovery, interrupted replay, testimony, unlock, save and map j
   await page.getByRole('button', { name: '再現する：寝台の下の人型' }).click();
   await page.getByRole('button', { name: '再現を中断する' }).click();
   expect(
-    JSON.parse(await page.evaluate(() => localStorage.getItem('mbr-investigation-v3'))).replayed,
+    JSON.parse(await page.evaluate(() => localStorage.getItem('mbr-investigation-v4'))).replayed,
   ).toHaveLength(0);
   await page.getByRole('button', { name: '再現する：寝台の下の人型' }).click();
   for (let i = 0; i < 4; i++) await page.locator('#next-line').click();
@@ -53,7 +53,7 @@ test('report form confirms arbitrary three, locks them, and completes final case
   const e = fullSave();
   const ids = [caseId(7), caseId(23), caseId(14)];
   await page.addInitScript(
-    (save) => localStorage.setItem('mbr-investigation-v3', save),
+    (save) => localStorage.setItem('mbr-investigation-v4', save),
     e.exportSave(),
   );
   await page.goto('/');
@@ -67,13 +67,13 @@ test('report form confirms arbitrary three, locks them, and completes final case
   for (const [id, answer] of Object.entries(solutions)) completed.setReport(id, answer);
   completed.checkReports();
   await page.evaluate((save) => {
-    localStorage.setItem('mbr-investigation-v3', save);
+    localStorage.setItem('mbr-investigation-v4', save);
   }, completed.exportSave());
   // Navigate in a fresh context without the original seed script.
   const final = await page.context().browser().newPage();
   await final.goto('/');
   await final.evaluate(
-    (save) => localStorage.setItem('mbr-investigation-v3', save),
+    (save) => localStorage.setItem('mbr-investigation-v4', save),
     completed.exportSave(),
   );
   await final.reload();
@@ -81,6 +81,12 @@ test('report form confirms arbitrary three, locks them, and completes final case
   await expect(final.locator('#confirmed-count')).toHaveText('40');
   await final.getByRole('button', { name: '最終出席簿を閉じる' }).click();
   await expect(final.locator('#book-content')).toContainText('灯の通報');
+  for (const name of ['綾が原稿を書く', '二人の光が消える', '端末から紙が届く'])
+    await final.getByRole('button', { name }).click();
+  await expect(final.locator('.v-receipt')).toContainText('23:00');
+  await expect(final.locator('.roll-grid button')).toHaveCount(40);
+  await final.locator('.roll-grid button').last().click();
+  await expect(final.locator('.roll-ticket')).toContainText('灯が笑った');
   await final.close();
 });
 test('mobile canvas, map and journal remain within viewport', async ({ page }) => {
@@ -109,14 +115,14 @@ test('search only collected text, compare across filters and return to the same 
   e.collect('e07b');
   await page.setViewportSize({ width: 360, height: 760 });
   await page.addInitScript(
-    (save) => localStorage.setItem('mbr-investigation-v3', save),
+    (save) => localStorage.setItem('mbr-investigation-v4', save),
     e.exportSave(),
   );
   await page.goto('/');
   await page.locator('#reports-tab').click();
   const report = page.locator(`[data-case="${marker.caseId}"]`);
   await report.locator('[data-field=victim]').selectOption('p04');
-  const stored = () => page.evaluate(() => localStorage.getItem('mbr-investigation-v3'));
+  const stored = () => page.evaluate(() => localStorage.getItem('mbr-investigation-v4'));
   const before = await stored();
   await report.locator('.crosslink').click();
   const query = page.getByRole('searchbox');
@@ -153,7 +159,7 @@ test('search only collected text, compare across filters and return to the same 
 test('full journal supports time order and two cards from different cases', async ({ page }) => {
   const e = fullSave();
   await page.addInitScript(
-    (save) => localStorage.setItem('mbr-investigation-v3', save),
+    (save) => localStorage.setItem('mbr-investigation-v4', save),
     e.exportSave(),
   );
   await page.goto('/');
