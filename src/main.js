@@ -2,6 +2,10 @@ import Phaser from 'phaser';
 import '@fontsource/noto-serif-jp/400.css';
 import '@fontsource/noto-sans-jp/400.css';
 import './style.css';
+import './fourth.css';
+import { portrait, attendance } from './faces.js';
+import { makeDesk } from './desk.js';
+import { readyStudies, stopSample } from './studies.js';
 import { EditionStorage, investigationFromSave } from './edition-storage.js';
 import { DEFAULT_EDITION, editions } from './data/editions.js';
 import { itemOptions, itemText } from './item-names.js';
@@ -41,6 +45,29 @@ function button(text, handler, className = '') {
   const b = el('button', text, className);
   b.addEventListener('click', handler);
   return b;
+}
+function fourth() {
+  return engine.data.edition === 4;
+}
+function workspace() {
+  return makeDesk({
+    engine,
+    el,
+    button,
+    save,
+    name,
+    label,
+    openBook,
+    visibleRecord,
+    showJournal,
+    showReports,
+    showPeople,
+    selectField,
+    travelTo(id) {
+      book.close();
+      travel(id, true);
+    },
+  });
 }
 function save() {
   const saved = editionStorage.save();
@@ -161,7 +188,7 @@ function command(title, detail, fn, cls = '', symbol = '') {
   return b;
 }
 function knownPlaces() {
-  return nodes.filter((n) => engine.state.unlocked.includes(n.id));
+  return engine.data.nodes.filter((n) => engine.state.unlocked.includes(n.id));
 }
 function drawMap() {
   if (mode !== 'map') return;
@@ -242,6 +269,20 @@ function renderCommands(n) {
     );
     b.dataset.key = r.id;
   }
+  if (fourth()) {
+    for (const study of readyStudies(s)) {
+      if (study.requires.some((id) => engine.records.get(id).node === n.id))
+        command(
+          '検証する　' + study.title,
+          '観測図',
+          () => workspace().open('study', study.title),
+          'v-tool',
+          'search',
+        );
+    }
+    if (s.records.length)
+      command('推理手帳を開く', '検証・再訪', () => workspace().open('study'), 'v-tool', 'book');
+  }
   if (!ms.length && !evidence.length)
     root.append(el('p', 'この場所に新しい痕跡は見つからない。', 'empty'));
   const open = n.exits.filter((id) => s.unlocked.includes(id));
@@ -305,7 +346,9 @@ function startReplay(id) {
 function showReplayLine() {
   const c = engine.cases.get(activeReplay.id),
     l = c.lines[activeReplay.line];
-  const cue = replaySounds[`${c.id}:${activeReplay.line}`];
+  replay.querySelector('.class-photo')?.remove();
+  if (fourth() && l.speaker) replay.querySelector('.replay-line').prepend(portrait(l.speaker));
+  const cue = fourth() ? l.cue : replaySounds[`${c.id}:${activeReplay.line}`];
   if (!l.speaker && cue) sound(cue);
   $('replay-speaker').textContent = l.speaker ? name(l.speaker) : '現場の音と痕跡';
   $('replay-context').textContent = l.speaker
@@ -370,13 +413,24 @@ new ResizeObserver(() => {
 }).observe(bookHead);
 
 function openBook(title, kicker = 'INVESTIGATION ARCHIVE') {
+  stopSample();
   $('book-title').textContent = title;
   $('book-kicker').textContent = kicker;
   $('book-content').replaceChildren();
   $('book-content').className = '';
   book.classList.toggle(
     'paper',
-    ['証拠と証言', '死亡リポート', '四十人の生徒名簿', '調査履歴'].includes(title),
+    [
+      '証拠と証言',
+      '死亡リポート',
+      '四十人の生徒名簿',
+      '調査履歴',
+      '現場を検証',
+      '時系列',
+      '品物を追う',
+      '関連とメモ',
+      '生徒の記録',
+    ].includes(title),
   );
   book.scrollTop = 0;
   if (!book.open) {
@@ -388,6 +442,7 @@ function openBook(title, kicker = 'INVESTIGATION ARCHIVE') {
 }
 $('close-book').addEventListener('click', () => book.close());
 book.addEventListener('close', () => {
+  stopSample();
   sound('ui-back');
   syncAudio();
 });
@@ -486,7 +541,9 @@ function showJournal(initial, returnCase = null) {
     '調べた記録を2件まで選び、事件をまたいで比較できます。発言時刻と、話している出来事の時刻は異なる場合があります。',
     'section-note',
   );
-  root.append(searchBar, controls, note, tools, grid);
+  if (fourth()) root.append(workspace().nav('journal'));
+  const connect = el('div');
+  root.append(searchBar, controls, note, tools, connect, grid);
   function refine(key, value) {
     filters[key] = value;
     renderList();
@@ -559,7 +616,9 @@ function showJournal(initial, returnCase = null) {
     searchBar.hidden = controls.hidden = top.hidden = comparing;
     note.hidden = comparing;
     grid.replaceChildren();
+    connect.replaceChildren();
     const list = comparing ? references() : filteredRecords();
+    if (fourth() && comparing && list.length === 2) connect.append(workspace().composer(list));
     stats.textContent = comparing
       ? `比較中 ${list.length}件`
       : `${list.length} / ${engine.state.records.length}件`;
@@ -761,6 +820,10 @@ function showReports(onlyId = '', fresh = []) {
   if (single) {
     const note = el('label', '推理メモ（この版の全事件で共有）', 'report-note');
     note.append(notebook());
+    if (fourth()) {
+      workspace().incidentSources(page, list[0]);
+      page.append(workspace().note(list[0], 'この事件のメモ'));
+    }
     page.append(note);
   }
   page.append(actions);
@@ -788,9 +851,15 @@ function showPeople() {
       'section-note',
     ),
   );
+  if (fourth()) root.append(button('仮名を残す・名簿に結ぶ', () => workspace().open('link')));
   const grid = el('div', null, 'roster');
   for (const p of people) {
     const card = el('article', null, 'person');
+    if (fourth()) {
+      const open = button('', () => workspace().profile(p.id), 'v-portrait');
+      open.append(portrait(p.id));
+      card.append(open);
+    }
     card.append(
       el('span', `出席番号 ${p.id.slice(1)}`),
       el('h3', p.name),
@@ -801,6 +870,7 @@ function showPeople() {
         'crosslink',
       ),
     );
+    if (fourth()) card.append(button('人物の記録', () => workspace().profile(p.id), 'crosslink'));
     grid.append(card);
   }
   root.append(grid);
@@ -848,6 +918,11 @@ function showSettings() {
       '同じ種類の品は印で見分ける。持ち主が替わっても、品に付いた印は変わらない。事故の加害者と凶器には「なし」を選ぶ。三件そろうまでは部分的な正誤は示されない。未確定の間は何度でも書き直せる。',
     ],
   ];
+  if (fourth())
+    sections.push([
+      '第四版の推理手帳',
+      '「証拠・証言」から、検証・時系列・品物・関連を開けます。二つの資料を比較して根拠を保存するか、名簿やリポートの個別メモを使ってください。「現場を検証」の末尾から調べ残した地点へ移動できます。',
+    ]);
   for (const [h, p] of sections) root.append(el('h3', h), el('p', p));
   root.append(el('h3', '自分のメモ'));
   root.append(notebook());
@@ -872,7 +947,7 @@ function showSettings() {
   input.addEventListener('change', async () => {
     const f = input.files[0];
     if (!f) return;
-    if (f.size > 1_000_000) {
+    if (f.size > 2_000_000) {
       toast('セーブファイルが大きすぎます。');
       return;
     }
@@ -949,9 +1024,20 @@ function showIntro() {
   root.className = 'onboarding';
   root.append(el('p', editionStorage.edition.label, 'eyebrow'));
   root.append(el('p', '四十人の最期を、記録する。', 'cover-line'));
-  for (const p of engine.data.intro) root.append(el('p', itemText(p)));
+  if (fourth()) {
+    const spread = el('div', null, 'cover-four'),
+      copy = el('div'),
+      photos = el('div');
+    for (const [i, p] of engine.data.intro.entries())
+      copy.append(el('p', itemText(p), i === 3 ? 'letter4' : ''));
+    attendance(photos, false, el, button);
+    spread.append(copy, photos);
+    root.append(spread);
+    root.classList.add('fourth');
+  } else for (const p of engine.data.intro) root.append(el('p', itemText(p)));
   if (restoreWarning) root.append(el('p', restoreWarning));
-  root.append(
+  const actions = fourth() ? el('div', null, 'v-start') : root;
+  actions.append(
     button(
       '調査を始める →',
       () => {
@@ -963,12 +1049,67 @@ function showIntro() {
       'primary',
     ),
   );
-  root.append(button('オプション・版の切替', showSettings));
+  actions.append(button('オプション・版の切替', showSettings));
+  if (fourth()) root.append(actions);
 }
 function showEnding() {
   const root = openBook('最終出席簿', 'EPILOGUE / 40 RECORDS');
   root.className = 'ending';
-  for (const p of engine.data.ending) root.append(el('p', p));
+  if (fourth()) {
+    const copy = engine.data.ending;
+    const part = el('div'),
+      progress = el('div', null, 'v-actions'),
+      picks = [];
+    function reveal() {
+      progress.remove();
+      part.replaceChildren();
+      const receipt = el('div', null, 'v-receipt');
+      receipt.append(
+        el('b', '最終報告　／　受領済'),
+        el('p', '原稿　22:39　桐生 綾'),
+        el('p', '予約　桐生 綾'),
+        el('p', '実行　23:00　端末自動提出'),
+      );
+      part.append(receipt);
+      for (const [i, p] of copy.entries()) {
+        if (i === 4) attendance(part, true, el, button);
+        part.append(el('p', p));
+      }
+      book.scrollTop = 0;
+    }
+    const prompt = el(
+      'p',
+      '灯の通報とは別に、最後の報告が届いている。三つの記録を起きた順に選ぶ。',
+    );
+    part.append(prompt);
+    root.append(part, progress);
+    const archive = el('div', null, 'v-list');
+    for (const id of ['letter', 'e40b', 'e39b'])
+      if (engine.state.records.includes(id))
+        archive.append(recordCard(visibleRecord(engine.records.get(id))));
+    part.append(archive);
+    const moments = ['綾が原稿を書く', '二人の光が消える', '端末から紙が届く'];
+    const times = ['22:39', '22:54', '23:00'];
+    for (const n of [2, 0, 1]) {
+      const b = button(moments[n], () => {
+        b.disabled = true;
+        picks.push(n);
+        prompt.textContent = picks.map((i) => times[i] + '　' + moments[i]).join(' → ');
+        if (picks.length === 3) {
+          if (picks.join('') === '012') {
+            sound('report-print');
+            reveal();
+          } else {
+            prompt.textContent += '　時刻を確かめて、もう一度。';
+            picks.length = 0;
+            for (const opt of progress.children) opt.disabled = false;
+          }
+        }
+      });
+      progress.append(b);
+    }
+    progress.append(button('順序を飛ばして結末を読む', reveal));
+  } else for (const p of engine.data.ending) root.append(el('p', p));
   root.append(button('記録を読み返す', () => showReports(), 'primary'));
 }
 $('explore-tab').addEventListener('click', () => {
@@ -1002,6 +1143,8 @@ const archive = new ArchiveScene(
     render();
     if (!engine.state.started) showIntro();
     else if (restoreWarning) toast(restoreWarning);
+    else if (fourth() && engine.state.board.notes[engine.state.board.last])
+      toast('前回のメモ　' + engine.state.board.notes[engine.state.board.last].slice(0, 52));
   },
   markerAction,
   (id) => travel(id, true),

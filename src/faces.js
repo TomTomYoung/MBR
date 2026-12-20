@@ -1,0 +1,47 @@
+import { people } from './data/game.js';
+import { morning } from './data/roll.js';
+export function portrait(id, full = false) {
+  const i = Number(id.slice(1)) - 1;
+  const pic = document.createElement('span');
+  pic.className = 'class-photo ' + (i < 20 ? 'first' : 'second') + (full ? ' standing' : '');
+  pic.style.backgroundPosition = (i % 5) * 25 + '% ' + (Math.floor((i % 20) / 5) * 100) / 3 + '%';
+  pic.setAttribute('role', 'img');
+  pic.setAttribute('aria-label', people[i].name + (full ? 'の全身' : 'の写真'));
+  return pic;
+}
+export function attendance(root, ending, el, button) {
+  const wrap = el('section', null, 'roll-call'),
+    grid = el('div', null, 'roll-grid'),
+    ticket = el('div', null, 'roll-ticket'),
+    msg = el('p');
+  msg.setAttribute('aria-live', 'polite');
+  let pos = -1;
+  const next = button('点呼を読む', () => select((pos + 1) % 40));
+  function select(n) {
+    pos = n;
+    for (const [i, b] of [...grid.children].entries())
+      b.setAttribute('aria-pressed', String(i === n));
+    const p = people[n];
+    msg.textContent =
+      p.name +
+      '　／　' +
+      p.role +
+      '　' +
+      (ending && n === 39
+        ? '「はい。……あ、私がつけるんだった。はい」　隣で、灯が笑った。'
+        : morning[n]);
+    next.textContent = n === 39 ? '最初の席へ' : '次の席へ →';
+  }
+  for (const [i, p] of people.entries()) {
+    const b = button('', () => select(i));
+    b.title = p.name;
+    b.append(portrait(p.id));
+    grid.append(b);
+  }
+  msg.textContent = ending
+    ? '四十人の席が埋まっている。'
+    : '点呼の写真　／　顔を選ぶと、朝の様子が浮かぶ。';
+  ticket.append(msg, next);
+  wrap.append(grid, ticket);
+  root.append(wrap);
+}

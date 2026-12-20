@@ -114,7 +114,7 @@ test('default is latest even with a legacy save; switching preserves independent
   assert.equal(session.edition.id, DEFAULT_EDITION);
   assert.equal(session.engine.state.node, 'gate');
   assert.equal(storage.getItem(editions[1].saveKey), old);
-  session.engine.state.notes = '第3版のメモ';
+  session.engine.state.notes = '最新版のメモ';
   session.engine.collect('arrival');
   session.engine.travel('studio', { jump: true });
   session.select(1);
@@ -125,10 +125,10 @@ test('default is latest even with a legacy save; switching preserves independent
   session.select(2);
   assert.equal(session.engine.state.node, 'gate');
   session.engine.state.notes = '第2版のメモ';
-  session.select(3);
-  assert.equal(new EditionStorage(storage).edition.id, 3);
+  session.select(DEFAULT_EDITION);
+  assert.equal(new EditionStorage(storage).edition.id, DEFAULT_EDITION);
   assert.equal(session.engine.state.node, 'studio');
-  assert.equal(session.engine.state.notes, '第3版のメモ');
+  assert.equal(session.engine.state.notes, '最新版のメモ');
   session.engine.reset();
   session.save();
   session.select(2);
@@ -145,7 +145,7 @@ test('legacy exports route to edition 1; a mismatched or unknown edition never l
   const before = latest.exportSave();
   assert.throws(() => latest.loadSave(legacySave()), /別の版/);
   assert.equal(latest.exportSave(), before);
-  for (const edition of [0, 4, null, '2', {}, '__proto__']) {
+  for (const edition of [0, 5, null, '2', {}, '__proto__']) {
     assert.throws(() => investigationFromSave(JSON.stringify({ ...latest.state, edition })));
   }
 });
@@ -170,7 +170,7 @@ test('unavailable browser storage still keeps all editions in memory and reports
     throw new Error('blocked');
   };
   const session = new EditionStorage({ getItem: unavailable, setItem: unavailable });
-  session.engine.state.notes = '第3版を保持';
+  session.engine.state.notes = '最新版を保持';
   session.select(2);
   session.engine.state.notes = '第2版を保持';
   assert.equal(session.save(), false);
@@ -178,8 +178,8 @@ test('unavailable browser storage still keeps all editions in memory and reports
   session.engine.state.notes = '初版を保持';
   session.select(2);
   assert.equal(session.engine.state.notes, '第2版を保持');
-  session.select(3);
-  assert.equal(session.engine.state.notes, '第3版を保持');
+  session.select(DEFAULT_EDITION);
+  assert.equal(session.engine.state.notes, '最新版を保持');
   assert.match(session.warning, /保存ができません/);
   session.select(1);
   assert.equal(session.engine.state.notes, '初版を保持');
@@ -204,7 +204,7 @@ test('edition 3 changes every passage and preserves edition 2 and the investigat
   const old = editions[2].data;
   const latest = editions[3].data;
   assert.equal(DEFAULT_EDITION, Math.max(...Object.values(editions).map((e) => e.id)));
-  assert.equal(new Investigation().data, latest);
+  assert.equal(new Investigation().data, editions[DEFAULT_EDITION].data);
   assert.equal(
     createHash('sha256').update(JSON.stringify(old)).digest('hex'),
     'b7dab03a7967cae4039fca3fd45e74782d607ce0f0e957f3943f7ffd1cbb6e01',
@@ -248,7 +248,10 @@ test('edition 3 journal and reports use the same inventory numbers independent o
   for (const scene of cases) {
     const { weapon } = solutions[scene.id];
     if (weapon !== 'none')
-      assert.ok(scene.evidence.some((id) => text(id).includes(codes.get(weapon))), scene.id);
+      assert.ok(
+        scene.evidence.some((id) => text(id).includes(codes.get(weapon))),
+        scene.id,
+      );
   }
   const visible = [...records, ...cases.flatMap((c) => c.lines)].map((r) => r.text).join('\n');
   assert.doesNotMatch(visible, /[WG]\d{2}(?!\d)/);

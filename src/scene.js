@@ -1,5 +1,7 @@
+import { placements } from './placements.js';
 import Phaser from 'phaser';
 import { nodes, edges, markers } from './data/game.js';
+import { editions } from './data/editions.js';
 const images = import.meta.glob('../assets/scenes/*.{png,svg}', {
   query: '?url',
   import: 'default',
@@ -38,14 +40,16 @@ export class ArchiveScene extends Phaser.Scene {
     this.layer.add(this.add.image(640, 360, state.node).setDisplaySize(1280, 720));
     const list = markers.filter((m) => m.node === state.node);
     list.forEach((m, i) => {
-      const x = 1280 * (0.3 + i * 0.23),
-        y = 561 + (i % 2) * 15;
+      const [x, y, angle] =
+        state.edition === 4
+          ? placements[m.node][i]
+          : [1280 * (0.3 + i * 0.23), 561 + (i % 2) * 15, -0.08];
       const g = this.add.graphics({ x, y });
       g.lineStyle(9, 0x111111, 0.65);
       this.outline(g, m.part);
       g.lineStyle(3, 0xffffff, 0.94);
       this.outline(g, m.part);
-      g.setRotation(-0.08).setScale(0.95, 0.65);
+      g.setRotation(angle).setScale(0.95, 0.65);
       this.layer.add(g);
       const seen = state.seenMarkers.includes(m.id),
         complete = state.confirmed.includes(m.caseId);
@@ -124,7 +128,10 @@ export class ArchiveScene extends Phaser.Scene {
 
     // Keep every place in the same slot, even when most are still locked.
     const lookup = new Map(
-      nodes.map((n) => [n.id, { ...n, x: 80 + (n.x - 80) * 1.12, y: 74 + (n.y - 100) * 1.2 }]),
+      editions[state.edition].data.nodes.map((n) => [
+        n.id,
+        { ...n, x: 80 + (n.x - 80) * 1.12, y: 74 + (n.y - 100) * 1.2 },
+      ]),
     );
     const matches = new Set(visible.map((n) => n.id));
     const here = lookup.get(state.node);
