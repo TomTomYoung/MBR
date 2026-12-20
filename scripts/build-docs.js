@@ -33,7 +33,7 @@ for (const edition of Object.values(editions)) {
     out += '### 再現完了時に取得する証言\n\n';
     for (const id of c.testimony) {
       const r = record(id);
-      out += `${id}／${name(r.speaker)}／発言${r.spokenAt || '不明'}／${r.source}\n\n${text(r.text)}\n\n`;
+      out += `${id}／${name(r.speaker)}／${edition.id === 6 ? (r.title === '発見現場での発言' ? '発見の連絡' : r.title === '発見前の会話' ? '発見前の会話' : '記録') : '発言'}${r.spokenAt || '不明'}／${r.source}\n\n${text(r.text)}\n\n`;
     }
   }
   writeFileSync(`doc/scenario/PLAYABLE_CASES${suffix}.md`, out.trimEnd() + '\n');

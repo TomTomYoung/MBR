@@ -1,6 +1,11 @@
+import { editions } from '../../src/data/editions.js';
 import { test, expect } from '@playwright/test';
 import { Investigation } from '../../src/engine.js';
 import { solutions } from '../../src/data/solutions.js';
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('mbr-preferred-edition', '5'));
+});
 
 test('read the infirmary on a phone, switch modes, interrupt, then finish and reopen the saved journal', async ({
   page,
@@ -40,7 +45,7 @@ test('read the infirmary on a phone, switch modes, interrupt, then finish and re
   await expect(page.locator('#replay-text')).toContainText('透と決めた合図');
 });
 test('the complete fifth edition reaches the ship and the last roll call', async ({ page }) => {
-  const e = new Investigation();
+  const e = new Investigation(editions[5].data);
   e.state.started = true;
   for (let last = -1; last !== e.state.records.length; ) {
     last = e.state.records.length;

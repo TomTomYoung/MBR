@@ -2,15 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { defaultGameData as data, editions, DEFAULT_EDITION } from '../src/data/editions.js';
+import { editions } from '../src/data/editions.js';
 import { morning } from '../src/data/roll.js';
 import { evidence } from '../src/data/evidence-v5.js';
 import { Investigation } from '../src/engine.js';
 import { studies } from '../src/studies.js';
 
+const data = editions[5].data;
 const previous = editions[4].data;
 test('the fifth edition keeps the published edition, map, investigation gates and case identities', () => {
-  assert.equal(DEFAULT_EDITION, 5);
+  assert.equal(data.edition, 5);
   assert.equal(
     createHash('sha256').update(JSON.stringify(previous)).digest('hex'),
     'acaca35afcad163a6e6e48db521e422c98317facad164a06e6271bc81a813838',
@@ -27,7 +28,7 @@ test('the fifth edition keeps the published edition, map, investigation gates an
       evidence,
     }));
   assert.deepEqual(scene(data.cases), scene(previous.cases));
-  const engine = new Investigation();
+  const engine = new Investigation(data);
   assert.throws(() => engine.loadSave(new Investigation(previous).exportSave()), /別の版/);
 });
 test('each discovery, portrait, place and object has a full new passage', () => {

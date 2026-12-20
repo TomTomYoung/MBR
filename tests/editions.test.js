@@ -96,7 +96,11 @@ for (const { id, data } of Object.values(editions)) {
         assert.equal(record.text, line.text);
         assert.equal(record.speaker, line.speaker);
         const person = roster.find((p) => `p${String(p.id).padStart(2, '0')}` === line.speaker);
-        assert(c.discoveryAt < person.deathAt, `${c.id}: ${line.speaker}`);
+        assert.equal(record.spokenAt, line.spokenAt ?? c.discoveryAt);
+        assert(
+          record.spokenAt && record.spokenAt <= c.discoveryAt && record.spokenAt < person.deathAt,
+          `${c.id}: ${line.speaker}`,
+        );
       });
     }
     for (const cue of Object.keys(replaySounds)) {
@@ -147,7 +151,7 @@ test('legacy exports route to edition 1; a mismatched or unknown edition never l
   const before = latest.exportSave();
   assert.throws(() => latest.loadSave(legacySave()), /別の版/);
   assert.equal(latest.exportSave(), before);
-  for (const edition of [0, 6, null, '2', {}, '__proto__']) {
+  for (const edition of [0, 7, null, '2', {}, '__proto__']) {
     assert.throws(() => investigationFromSave(JSON.stringify({ ...latest.state, edition })));
   }
 });
