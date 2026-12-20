@@ -196,6 +196,8 @@ test('journal comparisons stay in their edition and are cleared on reset', async
 test('the same named item appears in clues, history, search and existing reports in all editions', async ({
   page,
 }) => {
+  // The six editions share one browser session so every switch also tests persistence.
+  test.setTimeout(120000);
   const saves = {};
   for (const id of [1, 2, 3, 4, 5, 6]) {
     const engine = new Investigation(editions[id].data);
