@@ -1,9 +1,17 @@
+import { editions } from '../../src/data/editions.js';
 import { test, expect } from '@playwright/test';
 import { Investigation } from '../../src/engine.js';
 import { gameData, caseId } from '../../src/data/game.js';
 import { solutions } from '../../src/data/solutions.js';
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('mbr-preferred-edition'))
+      localStorage.setItem('mbr-preferred-edition', '4');
+  });
+});
 function fullSave() {
-  const e = new Investigation();
+  const e = new Investigation(editions[4].data);
   for (let step = 0; step < 20; step++)
     for (const id of [...e.state.unlocked]) {
       e.travel(id, { jump: true });
@@ -71,6 +79,7 @@ test('report form confirms arbitrary three, locks them, and completes final case
   }, completed.exportSave());
   // Navigate in a fresh context without the original seed script.
   const final = await page.context().browser().newPage();
+  await final.addInitScript(() => localStorage.setItem('mbr-preferred-edition', '4'));
   await final.goto('/');
   await final.evaluate(
     (save) => localStorage.setItem('mbr-investigation-v4', save),
@@ -105,7 +114,7 @@ test('mobile canvas, map and journal remain within viewport', async ({ page }) =
 test('search only collected text, compare across filters and return to the same draft', async ({
   page,
 }) => {
-  const e = new Investigation();
+  const e = new Investigation(editions[4].data);
   e.state.started = true;
   e.collect('arrival');
   e.travel('infirmary', { jump: true });

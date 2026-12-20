@@ -1,7 +1,15 @@
+import { editions } from '../../src/data/editions.js';
 import { test, expect } from '@playwright/test';
 import { readdirSync } from 'node:fs';
 import { Investigation } from '../../src/engine.js';
 import { gameData } from '../../src/data/game.js';
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('mbr-preferred-edition'))
+      localStorage.setItem('mbr-preferred-edition', '4');
+  });
+});
 
 test('PNG scenes load, real audio is opt-in, replay sounds stop on interrupt and mute', async ({
   page,
@@ -75,7 +83,7 @@ test('PNG scenes load, real audio is opt-in, replay sounds stop on interrupt and
 test('additional cues load, projector stops on line advance, and terminal cues wait for their narration', async ({
   page,
 }) => {
-  const engine = new Investigation();
+  const engine = new Investigation(editions[4].data);
   for (let step = 0; step < 20; step++)
     for (const node of [...engine.state.unlocked]) {
       engine.travel(node, { jump: true });

@@ -126,6 +126,7 @@
       <div class="replay-top">
         <span>発見の再現</span>
         <h2 id="replay-title"></h2>
+        <button id="read-scene" hidden>全文を読む</button>
         <button id="stop-replay" aria-label="再現を中断する">×　中断</button>
       </div>
       <div class="replay-line" aria-live="polite" aria-atomic="true">
@@ -135,6 +136,7 @@
         </div>
         <p id="replay-text"></p>
       </div>
+      <article id="scene-prose" tabindex="0" aria-label="再現の全文" hidden></article>
       <div class="replay-bottom">
         <button id="previous-line">←　前の行</button>
         <span id="replay-page"></span>

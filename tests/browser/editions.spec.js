@@ -27,16 +27,16 @@ test('latest default, legacy restore, text switching and independent progress su
   const legacy = firstEditionSave();
   await page.evaluate((raw) => localStorage.setItem('mbr-investigation-v1', raw), legacy);
   await page.reload();
-  await expect(page.locator('#edition-label')).toHaveText('第4版（最新）');
+  await expect(page.locator('#edition-label')).toHaveText('第6版（最新）');
   await expect(page.locator('#book-content')).toContainText('出席を取ります');
   expect(await page.evaluate(() => localStorage.getItem('mbr-investigation-v1'))).toBe(legacy);
   await page.getByRole('button', { name: '調査を始める →' }).click();
-  await page.getByRole('button', { name: /島へ届いた調査資料/ }).click();
-  await expect(page.locator('#message')).toContainText('正門で名簿を開く');
+  await page.getByRole('button', { name: /捜索隊の封筒/ }).click();
+  await expect(page.locator('#message')).toContainText('正門');
   await page.locator('#map-tab').click();
   await page.getByRole('button', { name: '温室・水路縁 未訪問' }).click();
   await options(page);
-  await page.getByLabel('調査メモ').fill('第4版は温室から');
+  await page.getByLabel('調査メモ').fill('第6版は温室から');
   await page.getByLabel('プレイする版').selectOption('1');
   await expect(page.locator('#edition-label')).toHaveText('初版');
   await expect(page.locator('#location-name')).toHaveText('保健室');
@@ -52,21 +52,21 @@ test('latest default, legacy restore, text switching and independent progress su
   await page.reload();
   await expect(page.locator('#edition-label')).toHaveText('初版');
   await options(page);
-  await page.getByLabel('プレイする版').selectOption('4');
+  await page.getByLabel('プレイする版').selectOption('6');
   await expect(page.locator('#location-name')).toHaveText('温室・水路縁');
-  await expect(page.getByLabel('調査メモ')).toHaveValue('第4版は温室から');
+  await expect(page.getByLabel('調査メモ')).toHaveValue('第6版は温室から');
   await page.locator('#close-book').click();
   await page.getByRole('button', { name: '人型を調べる：水路縁の人型' }).click();
   await page.getByRole('button', { name: '再現する：水路縁の人型' }).click();
-  await expect(page.locator('#replay-text')).toContainText('制服の裾から水が滴る');
+  await expect(page.locator('#replay-text')).toContainText('温室の戸を押し開けた');
   await page.locator('#stop-replay').click();
   await page.reload();
-  await expect(page.locator('#edition-label')).toHaveText('第4版（最新）');
+  await expect(page.locator('#edition-label')).toHaveText('第6版（最新）');
   await expect(page.locator('#location-name')).toHaveText('温室・水路縁');
   expect(errors).toEqual([]);
 });
 
-test('options can select all four editions from the initial prologue on mobile', async ({
+test('options can select all six editions from the initial prologue on mobile', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -83,6 +83,12 @@ test('options can select all four editions from the initial prologue on mobile',
   await expect(page.locator('#edition-label')).toHaveText('第3版');
   await page.getByRole('button', { name: 'オプション・版の切替' }).click();
   await page.getByLabel('プレイする版').selectOption('4');
+  await expect(page.locator('#edition-label')).toHaveText('第4版');
+  await page.getByRole('button', { name: 'オプション・版の切替' }).click();
+  await page.getByLabel('プレイする版').selectOption('5');
+  await expect(page.locator('#edition-label')).toHaveText('第5版');
+  await page.getByRole('button', { name: 'オプション・版の切替' }).click();
+  await page.getByLabel('プレイする版').selectOption('6');
   await expect(page.locator('#book-content')).toContainText('出席を取ります');
   await page.getByRole('button', { name: 'オプション・版の切替' }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
@@ -103,12 +109,12 @@ test('export names the edition; importing legacy save switches only that edition
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'セーブを書き出す' }).click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe('hakusho-investigation-v4.json');
+  expect(download.suggestedFilename()).toBe('hakusho-investigation-v6.json');
   const stream = await download.createReadStream();
   const chunks = [];
   for await (const chunk of stream) chunks.push(chunk);
   const exported = JSON.parse(Buffer.concat(chunks).toString());
-  expect(exported.edition).toBe(4);
+  expect(exported.edition).toBe(6);
   expect(exported.notes).toBe('新版のメモを残す');
   page.once('dialog', async (dialog) => {
     expect(dialog.message()).toContain('初版');
@@ -122,7 +128,7 @@ test('export names the edition; importing legacy save switches only that edition
   await expect(page.locator('#edition-label')).toHaveText('初版');
   await expect(page.locator('#location-name')).toHaveText('保健室');
   await options(page);
-  await page.getByLabel('プレイする版').selectOption('4');
+  await page.getByLabel('プレイする版').selectOption('6');
   await expect(page.getByLabel('調査メモ')).toHaveValue('新版のメモを残す');
 });
 
@@ -144,13 +150,13 @@ test('reset changes only the selected edition and a corrupt other save cannot be
   await expect(page.getByLabel('調査メモ')).toHaveValue('');
   await page.getByLabel('プレイする版').selectOption('1');
   await expect(page.getByLabel('調査メモ')).toHaveValue('初版の調査メモ');
-  await page.getByLabel('プレイする版').selectOption('4');
+  await page.getByLabel('プレイする版').selectOption('6');
   await page.evaluate(() => localStorage.setItem('mbr-investigation-v1', 'broken'));
   await page.reload();
   await options(page);
   await page.getByLabel('プレイする版').selectOption('1');
-  await expect(page.locator('#edition-label')).toHaveText('第4版（最新）');
-  await expect(page.getByLabel('プレイする版')).toHaveValue('4');
+  await expect(page.locator('#edition-label')).toHaveText('第6版（最新）');
+  await expect(page.getByLabel('プレイする版')).toHaveValue('6');
   await expect(page.locator('#toast')).toContainText('版を切り替えられませんでした');
   expect(await page.evaluate(() => localStorage.getItem('mbr-investigation-v1'))).toBe('broken');
 });
@@ -162,19 +168,19 @@ test('journal comparisons stay in their edition and are cleared on reset', async
   );
   await page.goto('/');
   await page.getByRole('button', { name: '調査を始める →' }).click();
-  await page.getByRole('button', { name: /島へ届いた調査資料/ }).click();
+  await page.getByRole('button', { name: /捜索隊の封筒/ }).click();
   await page.locator('#journal-tab').click();
   await page.getByRole('searchbox').fill('正門');
   await page.locator('[data-pin="arrival"]').click();
-  for (const id of ['1', '4']) {
+  for (const id of ['1', '6']) {
     await options(page);
     await page.getByLabel('プレイする版').selectOption(id);
     await page.locator('#close-book').click();
     await page.locator('#journal-tab').click();
-    await expect(page.getByRole('searchbox')).toHaveValue(id === '4' ? '正門' : '');
+    await expect(page.getByRole('searchbox')).toHaveValue(id === '6' ? '正門' : '');
     await expect(page.locator('[data-pin="arrival"]')).toHaveAttribute(
       'aria-pressed',
-      String(id === '4'),
+      String(id === '6'),
     );
   }
   await options(page);
@@ -190,8 +196,10 @@ test('journal comparisons stay in their edition and are cleared on reset', async
 test('the same named item appears in clues, history, search and existing reports in all editions', async ({
   page,
 }) => {
+  // The six editions share one browser session so every switch also tests persistence.
+  test.setTimeout(120000);
   const saves = {};
-  for (const id of [1, 2, 3, 4]) {
+  for (const id of [1, 2, 3, 4, 5, 6]) {
     const engine = new Investigation(editions[id].data);
     engine.state.started = true;
     engine.state.notes = 'メモ' + id;
@@ -212,10 +220,10 @@ test('the same named item appears in clues, history, search and existing reports
     }
   }, saves);
   await page.goto('/');
-  await expect(page.locator('#edition-label')).toHaveText('第4版（最新）');
-  for (const id of ['4', '1', '3', '2']) {
+  await expect(page.locator('#edition-label')).toHaveText('第6版（最新）');
+  for (const id of ['6', '5', '1', '4', '3', '2']) {
     await options(page);
-    if (id !== '4') await page.getByLabel('プレイする版').selectOption(id);
+    if (id !== '6') await page.getByLabel('プレイする版').selectOption(id);
     await expect(page.getByLabel('調査メモ')).toHaveValue('メモ' + id);
     await expect(page.locator('#book')).not.toContainText(/管理番号|W番号/);
     await page.locator('#close-book').click();
@@ -242,6 +250,6 @@ test('the same named item appears in clues, history, search and existing reports
   await page.reload();
   await expect(page.locator('#edition-label')).toHaveText('第2版');
   await options(page);
-  await page.getByLabel('プレイする版').selectOption('4');
-  await expect(page.getByLabel('調査メモ')).toHaveValue('メモ4');
+  await page.getByLabel('プレイする版').selectOption('6');
+  await expect(page.getByLabel('調査メモ')).toHaveValue('メモ6');
 });

@@ -8,7 +8,7 @@ import { solutions } from '../src/data/solutions.js';
 const name = (id) => people.find((p) => p.id === id)?.name || 'なし（事故）';
 for (const edition of Object.values(editions)) {
   const gameData = edition.data;
-  const fourth = edition.id === 4;
+  const fourth = edition.id >= 4;
   const text = (t) => (fourth ? itemText(t) : t);
   const names = new Map(itemOptions);
   const weapon = (id) =>
@@ -20,7 +20,7 @@ for (const edition of Object.values(editions)) {
     '# 実装用・全40事件の本文\n\nこのファイルは npm run docs で src/data から生成します。作者用の解答を含みます。発見再現の本文には真偽ラベルを表示しません。事件番号は死亡順や人物番号とは対応しません。\n\n';
   for (const c of gameData.cases) {
     const s = solutions[c.id];
-    out += `## ${c.id} ${c.label}\n\n地点：${place(c.node)}。発見周知：${c.discoveryAt || '全員死亡後の客観観測'}。第一発見者：${c.discoverers.map(name).join('、') || '参加者なし／透明な探偵の観測'}。\n\n作者用正解：${name(s.victim)}／${s.cause}／${weapon(s.weapon)}／${name(s.killer)}。\n\n### 再現台本\n\n`;
+    out += `## ${c.id} ${c.label}${c.chapter ? '　' + c.chapter : ''}\n\n地点：${place(c.node)}。発見周知：${c.discoveryAt || '全員死亡後の客観観測'}。第一発見者：${c.discoverers.map(name).join('、') || '参加者なし／透明な探偵の観測'}。\n\n作者用正解：${name(s.victim)}／${s.cause}／${weapon(s.weapon)}／${name(s.killer)}。\n\n### 再現台本\n\n`;
     c.lines.forEach(
       (l, i) =>
         (out += `${i + 1}. ${l.speaker ? name(l.speaker) : '客観描写'}：${text(l.text)}\n\n`),
@@ -33,7 +33,7 @@ for (const edition of Object.values(editions)) {
     out += '### 再現完了時に取得する証言\n\n';
     for (const id of c.testimony) {
       const r = record(id);
-      out += `${id}／${name(r.speaker)}／発言${r.spokenAt || '不明'}／${r.source}\n\n${text(r.text)}\n\n`;
+      out += `${id}／${name(r.speaker)}／${edition.id === 6 ? (r.title === '発見現場での発言' ? '発見の連絡' : r.title === '発見前の会話' ? '発見前の会話' : '記録') : '発言'}${r.spokenAt || '不明'}／${r.source}\n\n${text(r.text)}\n\n`;
     }
   }
   writeFileSync(`doc/scenario/PLAYABLE_CASES${suffix}.md`, out.trimEnd() + '\n');
@@ -55,7 +55,7 @@ for (const edition of Object.values(editions)) {
     `Documented ${edition.label}: ${gameData.cases.length} cases and ${gameData.nodes.length} nodes.`,
   );
   if (edition.id >= 2) {
-    const narrative = `# 第${edition.id}版・導入、結末、共通資料\n\nこのファイルは npm run docs で生成します。結末のネタバレを含みます。\n\n## 導入\n\n${gameData.intro.join('\n\n')}\n\n## 結末\n\n${gameData.ending.join('\n\n')}\n\n## 共通・追加資料\n\n`;
+    const narrative = `# 第${edition.id}版・導入、結末、共通資料\n\nこのファイルは npm run docs で生成します。結末のネタバレを含みます。\n\n## 導入\n\n${[...gameData.intro, ...(gameData.guidance ? ['## 調査の進め方', ...gameData.guidance] : [])].join('\n\n')}\n\n## 結末\n\n${gameData.ending.join('\n\n')}\n\n## 共通・追加資料\n\n`;
     const ids = ['arrival', 'e15d', 'e23d', 't36x', 't20x'];
     if (fourth)
       ids.push(
@@ -67,7 +67,9 @@ for (const edition of Object.values(editions)) {
       );
     const extras = fourth
       ? '\n## 朝の点呼\n\n' +
-        people.map((p, i) => '### ' + p.name + '\n\n' + morning[i] + '\n').join('\n') +
+        people
+          .map((p, i) => '### ' + p.name + '\n\n' + (gameData.morning || morning)[i] + '\n')
+          .join('\n') +
         '\n## 観測図の解放に必要な記録\n\n' +
         studies.map((s) => '- ' + s.title + '　' + s.requires.join('、')).join('\n') +
         '\n'

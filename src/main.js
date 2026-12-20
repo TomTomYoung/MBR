@@ -46,8 +46,14 @@ function button(text, handler, className = '') {
   b.addEventListener('click', handler);
   return b;
 }
-function fourth() {
-  return engine.data.edition === 4;
+function sixth() {
+  return engine.data.edition === 6;
+}
+function longForm() {
+  return engine.data.edition >= 5;
+}
+function hasDesk() {
+  return engine.data.edition >= 4;
 }
 function workspace() {
   return makeDesk({
@@ -167,6 +173,18 @@ function markerAction(id) {
       startReplay(c.id);
       return;
     }
+    if (longForm()) {
+      render(
+        c.discoveryAt
+          ? c.chapter +
+              '。' +
+              c.discoveryAt +
+              ' に発見が伝えられたときの様子を「再現する」で確かめよう。'
+          : '二人を見つけて知らせる生徒はもういない。「再現する」で、この席から最後の数分をたどろう。',
+      );
+      sound();
+      return;
+    }
     render(
       '白い人型を確かめた。' +
         c.label +
@@ -269,7 +287,7 @@ function renderCommands(n) {
     );
     b.dataset.key = r.id;
   }
-  if (fourth()) {
+  if (hasDesk()) {
     for (const study of readyStudies(s)) {
       if (study.requires.some((id) => engine.records.get(id).node === n.id))
         command(
@@ -333,9 +351,12 @@ $('close-zoom').addEventListener('click', () => $('zoom').close());
 function startReplay(id) {
   if (!engine.canReplay(id)) return;
   const c = engine.cases.get(id);
-  activeReplay = { id, line: 0 };
+  activeReplay = { id, line: 0, reading: false };
+  replay.classList.toggle('edition-five', longForm());
+  $('read-scene').hidden = !longForm();
+  displayReadingMode(false);
   $('replay-art').src = sceneImage(engine.state.node);
-  $('replay-title').textContent = engine.nodes.get(engine.state.node).name + '　／　' + c.label;
+  $('replay-title').textContent = engine.nodes.get(c.node).name + '　／　' + (c.chapter || c.label);
   audio.stopEffects();
   sound('replay-enter');
   syncAudio();
@@ -343,17 +364,70 @@ function startReplay(id) {
   if (!replay.open) replay.showModal();
   $('next-line').focus();
 }
+function displayReadingMode(reading) {
+  activeReplay.reading = reading;
+  const panel = $('scene-prose');
+  panel.hidden = !reading;
+  panel.replaceChildren();
+  replay.classList.toggle('reading', reading);
+  $('read-scene').textContent = reading ? '一行ずつ読む' : '全文を読む';
+  $('previous-line').hidden = reading;
+  if (!reading) return;
+  const c = engine.cases.get(activeReplay.id);
+  panel.append(
+    el(
+      'h3',
+      c.discoveryAt
+        ? (sixth() ? '発見の連絡　' : '') + c.discoveryAt + '　' + c.label
+        : '全員の死後　' + c.label,
+    ),
+  );
+  for (const line of c.lines) {
+    const p = el('p');
+    if (line.speaker) p.append(el('strong', name(line.speaker) + '　'));
+    p.append(itemText(line.text));
+    panel.append(p);
+  }
+  for (const id of c.supplements) {
+    const r = engine.records.get(id);
+    panel.append(
+      el('h3', [r.source, name(r.speaker), r.spokenAt].filter(Boolean).join('　')),
+      el('p', r.text),
+    );
+  }
+  panel.scrollTop = 0;
+  panel.focus();
+  $('replay-page').textContent = '全文';
+  $('next-line').textContent = '再現を終える →';
+}
+$('read-scene').addEventListener('click', () => {
+  audio.stopEffects();
+  displayReadingMode(!activeReplay.reading);
+  if (!activeReplay.reading) showReplayLine();
+});
 function showReplayLine() {
   const c = engine.cases.get(activeReplay.id),
     l = c.lines[activeReplay.line];
   replay.querySelector('.class-photo')?.remove();
-  if (fourth() && l.speaker) replay.querySelector('.replay-line').prepend(portrait(l.speaker));
-  const cue = fourth() ? l.cue : replaySounds[`${c.id}:${activeReplay.line}`];
+  if (hasDesk() && l.speaker) replay.querySelector('.replay-line').prepend(portrait(l.speaker));
+  const cue = hasDesk() ? l.cue : replaySounds[`${c.id}:${activeReplay.line}`];
   if (!l.speaker && cue) sound(cue);
-  $('replay-speaker').textContent = l.speaker ? name(l.speaker) : '現場の音と痕跡';
-  $('replay-context').textContent = l.speaker
-    ? '発言時刻　' + (c.discoveryAt || '不明')
-    : '客観描写';
+  $('replay-speaker').textContent = l.speaker
+    ? name(l.speaker) + (sixth() ? '　' + people.find((p) => p.id === l.speaker).role : '')
+    : longForm()
+      ? c.chapter
+      : '現場の音と痕跡';
+  $('replay-context').textContent = l.spokenAt
+    ? '発見前の会話　' + l.spokenAt
+    : sixth()
+      ? c.discoveryAt
+        ? '発見の連絡　' + c.discoveryAt
+        : '全員の死後'
+      : l.speaker
+        ? '発言時刻　' + (c.discoveryAt || '不明')
+        : longForm()
+          ? c.discoveryAt || '全員の死後'
+          : '客観描写';
   $('previous-line').disabled = activeReplay.line === 0;
   $('replay-text').textContent = itemText(l.text);
   replay.querySelector('.replay-line').scrollTop = 0;
@@ -371,7 +445,7 @@ $('next-line').addEventListener('click', () =>
   run(() => {
     if (!activeReplay) return;
     const c = engine.cases.get(activeReplay.id);
-    if (activeReplay.line < c.lines.length - 1) {
+    if (!activeReplay.reading && activeReplay.line < c.lines.length - 1) {
       activeReplay.line++;
       audio.stopEffects();
       showReplayLine();
@@ -472,7 +546,9 @@ function journalDesk() {
 function visibleRecord(r) {
   const related = r.cases.filter((id) => engine.state.found.includes(id));
   const title =
-    r.kind === 'testimony' ? `${name(r.speaker)}　発言時刻 ${r.spokenAt || '時刻不明'}` : r.title;
+    r.kind === 'testimony'
+      ? `${name(r.speaker)}　${sixth() ? (r.title === '発見現場での発言' ? '発見の連絡' : r.title === '発見前の会話' ? '発見前の会話' : '記録時刻') : '発言時刻'} ${r.spokenAt || '時刻不明'}`
+      : r.title;
   const source = [
     engine.nodes.get(r.node).name,
     r.source || '現場の調査',
@@ -538,10 +614,12 @@ function showJournal(initial, returnCase = null) {
   }
   const note = el(
     'p',
-    '調べた記録を2件まで選び、事件をまたいで比較できます。発言時刻と、話している出来事の時刻は異なる場合があります。',
+    sixth()
+      ? '記録を二件まで選んで比較できます。「発見の連絡」は死が知られた時刻です。発見前の会話や手紙には、時刻が分かるものだけその時刻を添えました。'
+      : '調べた記録を2件まで選び、事件をまたいで比較できます。発言時刻と、話している出来事の時刻は異なる場合があります。',
     'section-note',
   );
-  if (fourth()) root.append(workspace().nav('journal'));
+  if (hasDesk()) root.append(workspace().nav('journal'));
   const connect = el('div');
   root.append(searchBar, controls, note, tools, connect, grid);
   function refine(key, value) {
@@ -576,8 +654,8 @@ function showJournal(initial, returnCase = null) {
       '表示順',
       [
         ['case', '事件ごと'],
-        ['person', '人物・発言時刻順'],
-        ['time', '発言時刻順'],
+        ['person', sixth() ? '人物・記録時刻順' : '人物・発言時刻順'],
+        ['time', sixth() ? '記録時刻順' : '発言時刻順'],
       ],
       filters.order || 'case',
       (v) => refine('order', v),
@@ -618,7 +696,7 @@ function showJournal(initial, returnCase = null) {
     grid.replaceChildren();
     connect.replaceChildren();
     const list = comparing ? references() : filteredRecords();
-    if (fourth() && comparing && list.length === 2) connect.append(workspace().composer(list));
+    if (hasDesk() && comparing && list.length === 2) connect.append(workspace().composer(list));
     stats.textContent = comparing
       ? `比較中 ${list.length}件`
       : `${list.length} / ${engine.state.records.length}件`;
@@ -820,7 +898,7 @@ function showReports(onlyId = '', fresh = []) {
   if (single) {
     const note = el('label', '推理メモ（この版の全事件で共有）', 'report-note');
     note.append(notebook());
-    if (fourth()) {
+    if (hasDesk()) {
       workspace().incidentSources(page, list[0]);
       page.append(workspace().note(list[0], 'この事件のメモ'));
     }
@@ -851,11 +929,11 @@ function showPeople() {
       'section-note',
     ),
   );
-  if (fourth()) root.append(button('仮名を残す・名簿に結ぶ', () => workspace().open('link')));
+  if (hasDesk()) root.append(button('仮名を残す・名簿に結ぶ', () => workspace().open('link')));
   const grid = el('div', null, 'roster');
   for (const p of people) {
     const card = el('article', null, 'person');
-    if (fourth()) {
+    if (hasDesk()) {
       const open = button('', () => workspace().profile(p.id), 'v-portrait');
       open.append(portrait(p.id));
       card.append(open);
@@ -870,7 +948,7 @@ function showPeople() {
         'crosslink',
       ),
     );
-    if (fourth()) card.append(button('人物の記録', () => workspace().profile(p.id), 'crosslink'));
+    if (hasDesk()) card.append(button('人物の記録', () => workspace().profile(p.id), 'crosslink'));
     grid.append(card);
   }
   root.append(grid);
@@ -918,9 +996,9 @@ function showSettings() {
       '同じ種類の品は印で見分ける。持ち主が替わっても、品に付いた印は変わらない。事故の加害者と凶器には「なし」を選ぶ。三件そろうまでは部分的な正誤は示されない。未確定の間は何度でも書き直せる。',
     ],
   ];
-  if (fourth())
+  if (hasDesk())
     sections.push([
-      '第四版の推理手帳',
+      longForm() ? '第' + engine.data.edition + '版の推理手帳' : '第四版の推理手帳',
       '「証拠・証言」から、検証・時系列・品物・関連を開けます。二つの資料を比較して根拠を保存するか、名簿やリポートの個別メモを使ってください。「現場を検証」の末尾から調べ残した地点へ移動できます。',
     ]);
   for (const [h, p] of sections) root.append(el('h3', h), el('p', p));
@@ -1023,20 +1101,42 @@ function showIntro() {
   const root = openBook('白鐘学園・最終出席簿', 'PROLOGUE / 白い輪郭');
   root.className = 'onboarding';
   root.append(el('p', editionStorage.edition.label, 'eyebrow'));
-  root.append(el('p', '四十人の最期を、記録する。', 'cover-line'));
-  if (fourth()) {
+  root.append(el('p', sixth() ? '四十人目の返事' : '四十人の最期を、記録する。', 'cover-line'));
+  if (hasDesk()) {
     const spread = el('div', null, 'cover-four'),
       copy = el('div'),
       photos = el('div');
     for (const [i, p] of engine.data.intro.entries())
-      copy.append(el('p', itemText(p), i === 3 ? 'letter4' : ''));
-    attendance(photos, false, el, button);
+      copy.append(
+        el(
+          'p',
+          itemText(p),
+          (sixth() ? p.startsWith('「綿貫要を撃ちました') : i === (longForm() ? 7 : 3))
+            ? 'letter4'
+            : '',
+        ),
+      );
+    attendance(photos, false, el, button, engine.data.morning, engine.data.edition);
+    if (longForm()) {
+      root.classList.add('edition-five');
+      photos.append(el('h3', '調査の進め方'));
+      for (const p of engine.data.guidance) photos.append(el('p', p));
+    }
+    if (sixth()) {
+      copy.append(
+        el('h3', '正門へ'),
+        el(
+          'p',
+          '私の目には、人の死が知られた場所に白い人型が見える。人型に触れると、誰がどうやってその死に気づいたかを見聞きできる。誰が殺したのかは、周囲の品物も調べて突き止めよう。',
+        ),
+      );
+    }
     spread.append(copy, photos);
     root.append(spread);
     root.classList.add('fourth');
   } else for (const p of engine.data.intro) root.append(el('p', itemText(p)));
   if (restoreWarning) root.append(el('p', restoreWarning));
-  const actions = fourth() ? el('div', null, 'v-start') : root;
+  const actions = hasDesk() ? el('div', null, 'v-start') : root;
   actions.append(
     button(
       '調査を始める →',
@@ -1044,18 +1144,20 @@ function showIntro() {
         engine.state.started = true;
         save();
         book.close();
-        render('校門に残された調査資料を調べよう。');
+        render(
+          longForm() ? engine.nodes.get('gate').description : '校門に残された調査資料を調べよう。',
+        );
       },
       'primary',
     ),
   );
   actions.append(button('オプション・版の切替', showSettings));
-  if (fourth()) root.append(actions);
+  if (hasDesk()) root.append(actions);
 }
 function showEnding() {
   const root = openBook('最終出席簿', 'EPILOGUE / 40 RECORDS');
   root.className = 'ending';
-  if (fourth()) {
+  if (hasDesk()) {
     const copy = engine.data.ending;
     const part = el('div'),
       progress = el('div', null, 'v-actions'),
@@ -1072,14 +1174,17 @@ function showEnding() {
       );
       part.append(receipt);
       for (const [i, p] of copy.entries()) {
-        if (i === 4) attendance(part, true, el, button);
+        if (sixth() ? p.startsWith('「七瀬灯」「はい。') : i === (longForm() ? 11 : 4))
+          attendance(part, true, el, button, engine.data.morning, engine.data.edition);
         part.append(el('p', p));
       }
       book.scrollTop = 0;
     }
     const prompt = el(
       'p',
-      '灯の通報とは別に、最後の報告が届いている。三つの記録を起きた順に選ぶ。',
+      sixth()
+        ? '午後十一時、船に届いた最終報告を確かめる。三つの出来事を早い順に選んでください。'
+        : '灯の通報とは別に、最後の報告が届いている。三つの記録を起きた順に選ぶ。',
     );
     part.append(prompt);
     root.append(part, progress);
@@ -1088,7 +1193,11 @@ function showEnding() {
       if (engine.state.records.includes(id))
         archive.append(recordCard(visibleRecord(engine.records.get(id))));
     part.append(archive);
-    const moments = ['綾が原稿を書く', '二人の光が消える', '端末から紙が届く'];
+    const moments = [
+      '綾が原稿を書く',
+      longForm() ? '綾と要が亡くなる' : '二人の光が消える',
+      '端末から紙が届く',
+    ];
     const times = ['22:39', '22:54', '23:00'];
     for (const n of [2, 0, 1]) {
       const b = button(moments[n], () => {
@@ -1143,7 +1252,7 @@ const archive = new ArchiveScene(
     render();
     if (!engine.state.started) showIntro();
     else if (restoreWarning) toast(restoreWarning);
-    else if (fourth() && engine.state.board.notes[engine.state.board.last])
+    else if (hasDesk() && engine.state.board.notes[engine.state.board.last])
       toast('前回のメモ　' + engine.state.board.notes[engine.state.board.last].slice(0, 52));
   },
   markerAction,

@@ -1,8 +1,16 @@
+import { editions } from '../../src/data/editions.js';
 import { test, expect } from '@playwright/test';
 import { Investigation } from '../../src/engine.js';
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('mbr-preferred-edition'))
+      localStorage.setItem('mbr-preferred-edition', '4');
+  });
+});
+
 function atInfirmary() {
-  const e = new Investigation();
+  const e = new Investigation(editions[4].data);
   e.state.started = true;
   e.collect('arrival');
   e.travel('infirmary', { jump: true });
